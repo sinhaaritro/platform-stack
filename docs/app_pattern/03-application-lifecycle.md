@@ -48,10 +48,11 @@ For complex apps where features need to be toggled or configured independently o
 | Features | `components/s3-config` | Jobs, scripts, setup logic |
 | Configuration | `components/replicas-1` | Replica counts |
 | Storage | `components/storage-longhorn` | StorageClass overrides |
-| Secrets | `components/secrets` | SealedSecrets + env patches |
+| Secrets (bridge) | `components/secrets` | ClusterSecretStore + ExternalSecret (cluster-agnostic) |
+| SealedSecrets | `clusters/<cluster>/<app>/components/secrets` | Encrypted, cluster-bound secrets |
 | Maintenance | `components/maintenance` | Scale-to-zero |
 
-> **Secrets Component:** When creating a `components/secrets`, follow the full SealedSecrets workflow documented in [Advanced Secrets Pattern](../secrets/04-advanced-secrets-pattern.md).
+> **Secrets Component:** The app-level `components/secrets` holds only the bridge (`ClusterSecretStore`, `ExternalSecret`). The actual `SealedSecret` files are encrypted for one cluster and live under `clusters/<cluster>/<app>/components/secrets/`. See [07 — Configuration Pattern](./07-configuration-pattern.md).
 
 ### Step 3: Create Profiles (Overlays) (If Needed)
 

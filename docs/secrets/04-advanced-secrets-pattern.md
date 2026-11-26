@@ -81,7 +81,7 @@ Because of the ArgoCD sync-waves, `postgres-admin` is guaranteed to exist before
 
 ## Directory Structure Enforcement
 
-To maintain organization, both the source and the consumer MUST isolate these YAML definitions inside a dedicated `components/secrets/` directory within their respective Kustomize applications.
+SealedSecrets are encrypted with one cluster's controller key. They MUST live under `clusters/<cluster>/<app>/components/secrets/`. The app-level `components/secrets/` holds only the cluster-agnostic bridge (`ClusterSecretStore`, `ExternalSecret`).
 
 **Example Structure:**
 
@@ -91,8 +91,7 @@ apps/
 │   ├── base/
 │   └── components/
 │       └── secrets/
-│           ├── kustomization.yaml
-│           └── sealed-postgres-admin.yaml     <-- The Source of Truth
+│           └── kustomization.yaml            # bridge resources only, if any
 └── services/immich/
     ├── base/
     └── components/
@@ -103,10 +102,16 @@ apps/
 
 clusters/
 └── hyperion/
+    ├── postgresql-14/
+    │   └── components/
+    │       └── secrets/
+    │           ├── kustomization.yaml
+    │           └── sealed-postgres-admin.yaml     <-- The Source of Truth
     └── immich/
         └── components/
             └── secrets/
-                └── sealed-immich-db-credentials.yaml  <-- Cluster-bound secret
+                ├── kustomization.yaml
+                └── sealed-immich-db-credentials.yaml  <-- App-specific secret
 ```
 
 > **SealedSecrets are cluster-bound.** They are encrypted with one cluster's

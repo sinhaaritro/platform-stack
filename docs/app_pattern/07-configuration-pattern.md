@@ -136,14 +136,42 @@ Follow [the secrets policy](../secrets/01-secrets-management-policy.md). If unsu
 | Ports, database names | API keys, tokens, client secrets |
 | Feature flags, log levels, timeouts | Private keys, certificates |
 | Public URLs, non-personal addresses | `secret_key`, signing keys |
-| Usernames (default; move to Secret if policy requires) | Internal IP addresses, personal email addresses |
+| Usernames (default; see rule below) | Internal IP addresses, personal email addresses |
 | Generic sender addresses (`noreply@…`) | Anything that grants access if leaked |
+
+> **Service DNS vs private domains.** Kubernetes service DNS
+> (`.svc.cluster.local`) is non-sensitive. External or private domain names and
+> internal IP addresses are secrets per
+> [the policy](../secrets/01-secrets-management-policy.md).
 
 Rules:
 
 - A key appears in **exactly one** place. Never duplicate a key in both a ConfigMap and a Secret.
-- Usernames default to non-sensitive; if the policy or the owner classifies them as sensitive, move them to the Secret and remove the literal.
+- Usernames are non-sensitive by default. If `docs/secrets/01` or the data owner treats a username as a credential, move it to the Secret and remove the literal. This table is a default, not an override of the policy.
 - A value that moves from non-sensitive to sensitive is **moved**, not copied.
+
+### Example: generic defaults in the app, real values in the cluster
+
+The app template may keep harmless defaults (the chart's own defaults or generic
+placeholders). The cluster patch supplies the real value:
+
+```yaml
+# apps/.../base/values.yaml — generic and safe to commit
+DB_HOST: postgresql
+DB_PORT: "5432"
+DB_NAME: app
+```
+
+```yaml
+# clusters/<cluster>/<app>/components/config/patch-config.yaml
+env:
+  - name: DB_HOST
+    value: postgresql-18.storage.svc.cluster.local
+  - name: DB_PORT
+    value: "5432"
+  - name: DB_NAME
+    value: app
+```
 
 ---
 
