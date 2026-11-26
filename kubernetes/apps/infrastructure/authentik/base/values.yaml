@@ -45,14 +45,24 @@ server:
   ingress:
     enabled: false
 
-  # Tune probes to avoid initial 502 errors during Gunicorn startup
+  # Tune probes to avoid initial 502 errors during Gunicorn startup.
+  # timeouts are intentionally generous: the health endpoint becomes slow when
+  # the container is CPU-throttled, and a 3s timeout causes restart loops.
   startupProbe:
     initialDelaySeconds: 10
     failureThreshold: 30
     periodSeconds: 10
+    timeoutSeconds: 10
   livenessProbe:
     initialDelaySeconds: 10
-    failureThreshold: 5
+    failureThreshold: 6
+    periodSeconds: 10
+    timeoutSeconds: 10
+  readinessProbe:
+    initialDelaySeconds: 10
+    failureThreshold: 6
+    periodSeconds: 10
+    timeoutSeconds: 10
 
 worker:
   volumes:
@@ -74,14 +84,23 @@ worker:
     - secretRef:
         name: authentik-oauth-immich
 
-  # Tune probes to wait for PID file creation in /dev/shm
+  # Tune probes to wait for PID file creation in /dev/shm.
+  # `ak healthcheck` is an exec probe and can exceed 3s under CPU pressure.
   startupProbe:
     initialDelaySeconds: 10
     failureThreshold: 30
     periodSeconds: 10
+    timeoutSeconds: 10
   livenessProbe:
     initialDelaySeconds: 10
-    failureThreshold: 5
+    failureThreshold: 6
+    periodSeconds: 10
+    timeoutSeconds: 10
+  readinessProbe:
+    initialDelaySeconds: 10
+    failureThreshold: 6
+    periodSeconds: 10
+    timeoutSeconds: 10
 
 postgresql:
   enabled: false
