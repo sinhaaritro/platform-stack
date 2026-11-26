@@ -77,7 +77,7 @@ helmCharts:
 ```
 
 - Always use `valuesFile` (never `valuesInline`).
-- Enable Ingress/Resources with placeholder values so that objects are generated for later patching.
+- Enable Ingress/Resources with **render-only placeholders** so that the chart emits the objects. Mark each placeholder clearly and patch the real value at the cluster layer.
 
 ### B. Overlay Kustomization
 
@@ -167,7 +167,7 @@ Is it a shared feature? (HA, Maintenance, etc.)
 ### ❌ Imperative Secret Injection
 
 - **Bad:** Hardcoding secrets with `value: password` in manifests.
-- **Correct:** Use `secretGenerator` + `valueFrom`, or SealedSecrets via the secrets component.
+- **Correct:** For real secrets, use `valueFrom`/`envFrom` against a SealedSecret (or an ExternalSecret bridge). For **temporary testing only**, a `secretGenerator` is acceptable if it carries a `# TODO: replace with a SealedSecret before merging` comment. Non-sensitive values (feature flags, hostnames, ports) can be plain values.
 
 > **See Also:** For the full secrets workflow, refer to [Creating Kubernetes Secrets](../secrets/03-creating-kubernetes-secrets.md).
 >

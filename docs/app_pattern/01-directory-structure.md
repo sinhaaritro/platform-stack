@@ -35,6 +35,7 @@ kubernetes/
 │   └── [CLUSTER_NAME]/
 │       └── [APP_NAME]/
 │           ├── kustomization.yaml        # Consumes an overlay or base
+│           ├── components/               # Cluster-bound config + SealedSecrets
 │           └── patch-[local].yaml        # Cluster-specific overrides
 │
 └── bootstrap/                            # MANAGEMENT LAYER (ArgoCD)
@@ -65,7 +66,7 @@ Each app follows the **Base + Patches + Overlays** pattern (see [02-base-patches
 - **Location:** Inside `apps/[category]/[app]/components/`
 - **Role:** Reusable modules that encapsulate a feature, configuration, or operational concern.
 - **Examples:**
-  - `components/secrets` — SealedSecrets + environment variable patches
+  - `components/secrets` — ClusterSecretStore + ExternalSecret bridge (cluster-agnostic); SealedSecrets live in `clusters/<cluster>/<app>/components/secrets`
   - `components/s3-config` — Jobs and scripts for S3 bucket setup
   - `components/replicas-1` — Replica count configuration
   - `components/storage-longhorn` — StorageClass overrides

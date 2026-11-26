@@ -124,6 +124,28 @@ then append it to `envFrom` with a JSON patch (ordered list):
 
 Secrets always use `envFrom.secretRef` or `valueFrom.secretKeyRef`, never literals.
 
+### Render placeholders are allowed
+
+Some charts only render a resource (Ingress, ServiceMonitor, etc.) when a field is non-empty. Leaving it blank forces you to hand-write the rendered object, which then drifts from the upstream chart and must be maintained manually.
+
+Therefore:
+
+- Use a clearly marked placeholder to make the chart render the object:
+
+  ```yaml
+  # RENDER-PLACEHOLDER: replaced by the cluster config patch
+  host: placeholder.invalid
+  ```
+
+- Always override it in `clusters/<cluster>/<app>/components/config/`.
+- A placeholder is **not** a config value; never leave it in effect at runtime.
+
+This is different from putting a **real** cluster value (real host, email, or secret) in the app base, which is still forbidden.
+
+> **Testing exception:** a temporary `secretGenerator` is allowed only with a
+> `# TODO: replace with a SealedSecret before merging` comment. Real deployments
+> use SealedSecrets or an ExternalSecret bridge.
+
 ---
 
 ## 3. Sensitive vs non-sensitive
@@ -143,6 +165,9 @@ Follow [the secrets policy](../secrets/01-secrets-management-policy.md). If unsu
 > (`.svc.cluster.local`) is non-sensitive. External or private domain names and
 > internal IP addresses are secrets per
 > [the policy](../secrets/01-secrets-management-policy.md).
+
+Feature flags, hostnames, ports, and other non-sensitive settings are normal
+`value` entries; they do not need a Secret.
 
 Rules:
 
@@ -308,9 +333,9 @@ grep -RnE 'postgresql-[0-9]+\.storage|redis-valkey\.storage|\.dpdns\.org|\.straw
 
 | Anti-pattern | Why it is wrong |
 |---|---|
-| Host/email/secret in `apps/.../base/values.yaml` | Violates "pure installation"; leaks cluster values into the template |
+| Real host/email/secret in `apps/.../base/values.yaml` | Violates "pure installation"; render placeholders are allowed (see §2), real values are not |
 | Literal password in a patch (`value: hunter2`) | Secret in Git; violates the policy |
 | Same key in ConfigMap and Secret | Ambiguous precedence |
 | Relying on `envFrom` order to override | Silent breakage when a chart changes source order |
 | SealedSecret in `apps/` | Encrypted for one cluster; breaks reuse |
-| Placeholder values in app base that "the cluster overrides" | Leaves misleading defaults and hides the contract |
+| A render placeholder that is never overridden at the cluster | The fake value reaches production |
