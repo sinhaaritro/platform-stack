@@ -288,6 +288,29 @@ env:
         key: PASSWORD
 ```
 
+### Same SealedSecret, different consumers
+
+The storage rule is identical; only the consumer differs.
+
+| | cert-manager (ClusterIssuer) | Authentik |
+|---|---|---|
+| Consumer | cert-manager controller | authentik-server / authentik-worker pods |
+| Reference style | `apiTokenSecretRef: {name, key}` | `envFrom: secretRef` (all keys become env vars) |
+| Secret | `networking/cloudflare-dns-*` | `security/authentik-oauth-immich` |
+| Keys | `api-token` | `IMMICH_OAUTH_CLIENT_ID`, `IMMICH_OAUTH_CLIENT_SECRET` |
+| Used by | DNS-01 ACME challenge | blueprint `!Env` references |
+| When read | at issuance/renewal | at pod start (env is fixed for the pod lifetime) |
+| Rotation | reseal; controller reads it on the next challenge; no pod restart | reseal; restart the Authentik pods to refresh env |
+| Failure mode | certificate issuance/renewal fails; existing certs stay valid until expiry | OAuth login fails; existing sessions may continue |
+| App-level contract | `ClusterIssuer.spec.acme.solvers[].dns01.cloudflare.apiTokenSecretRef` | `base/values.yaml` `envFrom` + blueprint `!Env` |
+| Cluster-level file | `clusters/<cluster>/cert-manager/components/secrets/` | `clusters/<cluster>/authentik/components/secrets/` |
+
+> cert-manager runs in the `networking` namespace, so a `ClusterIssuer` resolves
+> `apiTokenSecretRef` there. Authentik runs in `security`, so its `envFrom`
+> references a Secret in `security`.
+
+The important distinction: cert-manager reads the Secret **on demand** by name and key; Authentik injects the Secret as environment variables **when the pod starts**. That is why rotating the Cloudflare token needs no restart, while rotating the OAuth client secret requires restarting Authentik.
+
 ---
 
 ## 9. Validation
