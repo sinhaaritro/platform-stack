@@ -23,6 +23,7 @@ This document provides a high-level overview of the homelab infrastructure archi
 
 ### Deploying Applications?
 - [App Pattern](./app_pattern/01-directory-structure.md) — directory structure, overlays, lifecycle
+- [Configuration Pattern](./app_pattern/07-configuration-pattern.md) — where key/value and file config lives, secrets split
 - [Kubernetes Architecture](./app_pattern/06-kubernetes-architecture.md) — cluster design, GitOps workflow
 
 ### Securing Secrets?
@@ -146,6 +147,7 @@ flowchart TD
 | [networking/README.md](./networking/README.md) | Topology diagram, subnet table, ingress flow diagrams |
 | [storage/README.md](./storage/README.md) | 4-tier storage model, storage architecture diagram |
 | [app_pattern/01-directory-structure.md](./app_pattern/01-directory-structure.md) | App directory layout, naming conventions |
+| [app_pattern/07-configuration-pattern.md](./app_pattern/07-configuration-pattern.md) | Key/value and file config, sensitive vs non-sensitive, secrets split |
 | [app_pattern/06-kubernetes-architecture.md](./app_pattern/06-kubernetes-architecture.md) | K8s cluster architecture, GitOps workflow diagrams |
 | [secrets/01-secrets-management-policy.md](./secrets/01-secrets-management-policy.md) | Secrets management policy, Sealed Secrets |
 | [monitoring/README.md](./monitoring/README.md) | Monitoring overview, dashboards, runbooks |

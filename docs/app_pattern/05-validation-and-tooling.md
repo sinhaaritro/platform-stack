@@ -14,7 +14,7 @@ This document describes the automated validation tools available for enforcing t
 
 ## 1. Structure Validator
 
-The structure validator ensures that all Kubernetes apps follow the **Base + Patches + Overlays** directory pattern.
+The structure validator ensures that all Kubernetes apps follow the **Base + optional Patches/Overlays** directory pattern.
 
 ### Usage
 
@@ -45,7 +45,7 @@ The validator performs two passes: one over the **Apps Catalog** and one over th
 | Values file exists | `MISSING` | If `valuesFile` is specified, the referenced file must exist |
 | Component structure | `INVALID` | Every subdirectory in `components/` must have its own `kustomization.yaml` |
 | No inline patches | `INVALID` | Components must use `path:` to external patch files, not inline `patch:` strings |
-| Overlays exist | `MISSING` | Every app must have an `overlays/` directory |
+| Overlay integrity | `EMPTY` | If `overlays/` exists, at least one profile must contain `kustomization.yaml` |
 | Valid overlay profiles | `EMPTY` | At least one overlay must contain a `kustomization.yaml` |
 | Relative paths resolve | `BROKEN` | All `resources` and `components` paths must point to existing targets |
 

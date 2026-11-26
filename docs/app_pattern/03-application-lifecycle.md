@@ -49,10 +49,9 @@ For complex apps where features need to be toggled or configured independently o
 | Configuration | `components/replicas-1` | Replica counts |
 | Storage | `components/storage-longhorn` | StorageClass overrides |
 | Secrets (bridge) | `components/secrets` | ClusterSecretStore + ExternalSecret (cluster-agnostic) |
-| SealedSecrets | `clusters/<cluster>/<app>/components/secrets` | Encrypted, cluster-bound secrets |
 | Maintenance | `components/maintenance` | Scale-to-zero |
 
-> **Secrets Component:** The app-level `components/secrets` holds only the bridge (`ClusterSecretStore`, `ExternalSecret`). The actual `SealedSecret` files are encrypted for one cluster and live under `clusters/<cluster>/<app>/components/secrets/`. See [07 — Configuration Pattern](./07-configuration-pattern.md).
+> **Secrets Component:** The app-level `components/secrets` holds only the bridge (`ClusterSecretStore`, `ExternalSecret`). The actual `SealedSecret` files are encrypted for one cluster and live under `clusters/<cluster>/<app>/components/secrets/` — see Step 4. See [07 — Configuration Pattern](./07-configuration-pattern.md).
 
 ### Step 3: Create Profiles (Overlays) (If Needed)
 
@@ -83,13 +82,21 @@ kind: Kustomization
 namespace: radarr
 
 resources:
-  - ../../../apps/services/radarr/overlays/prod
+  - ../../../apps/services/radarr/overlays/prod   # or ../../../apps/services/radarr/base
+
+components:
+  # - ./components/config     # non-sensitive key/value config
+  # - ./components/secrets    # SealedSecrets (cluster-bound)
 
 patches:
   # - path: patch-ingress.yaml
 ```
 
 2. Add cluster-specific patches as needed (e.g., Ingress host).
+3. Add cluster-bound components as needed:
+   - `components/config/` — non-sensitive key/value configuration (hosts, flags, ports).
+   - `components/secrets/` — `SealedSecret` files, encrypted for this cluster only.
+   - Both are referenced from the `components:` list above, never from `apps/`.
 
 ### Step 5: Register in ArgoCD
 
@@ -133,6 +140,10 @@ Applications are registered using the **Explicit List Pattern**.
 
 3. **Prerequisite:** Ensure `overlays/maintenance` exists and applies the `patches/scale-to-zero.yaml` patch.
 4. **Result:** All workload pods scale to 0. PVCs remain bound and intact.
+
+> **Overlays are optional.** If the app has no `overlays/maintenance`, use a
+> cluster-level scale-to-zero patch (`clusters/<cluster>/<app>/patch-scale-zero.yaml`)
+> instead of creating an overlay only for shutdown.
 
 ### Verification
 

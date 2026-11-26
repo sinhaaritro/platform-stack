@@ -111,11 +111,16 @@ namespace: [NAMESPACE]
 resources:
   - ../../../apps/services/[APP]/overlays/[PROFILE]
 
+components:
+  # - ./components/config     # non-sensitive key/value config
+  # - ./components/secrets    # SealedSecrets (cluster-bound)
+
 patches:
   # - path: patch-local-ingress.yaml
 ```
 
 - **Consumption:** Point to an overlay (or base) via the correct relative path.
+- **Cluster-bound components:** `components/config/` and `components/secrets/` live in the cluster folder, never in `apps/`.
 - **Local Patching:** Add cluster-specific overrides via local `patch-*.yaml` files.
 
 ---

@@ -22,7 +22,7 @@ This pattern is designed to solve the problem of sharing a single secret (e.g., 
 
 This namespace *owns* the secret. 
 
-*   You create a `SealedSecret` containing the sensitive data (e.g., `sealed-postgres-admin.yaml`).
+*   You create a `SealedSecret` in the cluster layer (e.g., `clusters/<cluster>/postgresql-14/components/secrets/sealed-postgres-admin.yaml`) containing the sensitive data.
 *   The `SealedSecret` is decrypted by the cluster's controller into a standard Kubernetes `Secret`.
 *   **Crucial detail:** You must add annotations to the `SealedSecret` template to allow the ESO backend service account to read it (e.g., `platform-stack/mirror-to: "personal,security"`).
 
@@ -87,11 +87,6 @@ SealedSecrets are encrypted with one cluster's controller key. They MUST live un
 
 ```text
 apps/
-├── infrastructure/postgresql-14/
-│   ├── base/
-│   └── components/
-│       └── secrets/
-│           └── kustomization.yaml            # bridge resources only, if any
 └── services/immich/
     ├── base/
     └── components/
@@ -113,6 +108,10 @@ clusters/
                 ├── kustomization.yaml
                 └── sealed-immich-db-credentials.yaml  <-- App-specific secret
 ```
+
+> The **decrypted** Secret lives in the namespace that owns it (here `storage`).
+> The **SealedSecret manifest** lives in the cluster layer. The app layer only
+> declares the bridge/consumer.
 
 > **SealedSecrets are cluster-bound.** They are encrypted with one cluster's
 > controller key, so app-specific SealedSecrets belong in

@@ -1,7 +1,14 @@
 
-# Kubernetes Operations Guide
+# Kubernetes Operations Guide (Legacy)
 
-This directory (`k8s/`) contains the complete declarative state for all applications and services running on the homelab's Kubernetes cluster. This document serves as the primary runbook for deploying, managing, and recovering the application platform.
+> **Legacy:** This guide describes the old `k8s/` kind-based layout. The current
+> platform lives under `kubernetes/` and is deployed by ArgoCD. For the active
+> workflow use [Application Lifecycle](../app_pattern/03-application-lifecycle.md)
+> and [Configuration Pattern](../app_pattern/07-configuration-pattern.md).
+> The `k8s/` directory is retained for historical reference; do not run the
+> commands below against the current clusters.
+
+This directory (`k8s/`) contains the old declarative state for all applications and services running on the homelab's Kubernetes cluster. This document is the legacy runbook for that layout.
 
 The entire system is managed via **Kustomize**. All operations should be performed by modifying the YAML files in this directory and applying them from the root.
 
@@ -18,11 +25,11 @@ The entire system is managed via **Kustomize**. All operations should be perform
 
 ## 1. Prerequisites & Initial Setup
 
-This procedure is for bootstrapping the Kubernetes cluster on a freshly provisioned VM (e.g., `megalo`).
+This procedure is for bootstrapping the Kubernetes cluster on a freshly provisioned VM.
 
 ### Step 1: Prepare the VM
-*   Install all necessary tools (`docker`, `kind`, `kubectl`, `kubeseal`) by following the `docs/System_Setup.md` guide.
-*   Configure the NFS mount at `/mnt/nfs/media-share` by following the `docs/Storage_Architecture.md` guide.
+*   Install all necessary tools (`docker`, `kind`, `kubectl`, `kubeseal`) by following the [`docs/GETTING_STARTED.md`](../GETTING_STARTED.md) guide.
+*   Configure the NFS mount at `/mnt/nfs/media-share` by following the [`docs/storage/README.md`](../storage/README.md) guide.
 
 ### Step 2: Clone the Repository
 ```bash
@@ -107,6 +114,10 @@ This single command will safely create, update, or delete resources to make the 
 
 ### Adding a New Application
 
+> **Current flow:** do not add apps under `k8s/`. Follow
+> [Application Lifecycle](../app_pattern/03-application-lifecycle.md) instead.
+> The steps below describe the legacy layout only.
+
 Follow the established pattern:
 1.  Create a new directory for the application (e.g., `k8s/new-app/`).
 2.  Create the necessary manifest files inside (`namespace`, `pvc`, `deployment`, `service`, `ingressroute`, `kustomization.yaml`).
@@ -150,7 +161,7 @@ All secrets in this repository must be encrypted as `SealedSecret` objects. The 
 **Prerequisite:** You must have cloned your private key repository and have the `master.key` file available locally.
 
 1.  **Identify the File:**
-    Choose the `SealedSecret` file you wish to edit (e.g., `k8s/homepage/05-homepage-sealed-secret.yaml`).
+    Choose the `SealedSecret` file you wish to edit (e.g., `kubernetes/clusters/hyperion/immich/components/secrets/sealed-immich-db-credentials.yaml`). In the current layout, app-specific SealedSecrets live under `clusters/<cluster>/<app>/components/secrets/`.
 
 2.  **Decrypt the File In-Place:**
     This command decrypts the `SealedSecret` and **overwrites the original file** with the plain-text `Secret` content.
@@ -179,7 +190,7 @@ This plan covers the scenario where the **entire Kubernetes cluster and its unde
 ### Procedure
 
 1.  **Provision a New Kube VM:**
-    *   Create a new VM and follow the `docs/System_Setup.md` guide to install all required tools.
+    *   Create a new VM and follow the [`docs/GETTING_STARTED.md`](../GETTING_STARTED.md) guide to install all required tools.
     *   Configure the NFS mount.
 
 2.  **Clone the Repositories:**

@@ -87,7 +87,7 @@ def check_relative_paths(kust_path, errors):
 
 
 def validate_app_structure(app_path):
-    """Checks if an app in apps/ has base, patches, and overlays."""
+    """Checks if an app in apps/ has base, components, and optional overlays."""
     errors = []
     
     # Check Base
@@ -114,11 +114,9 @@ def validate_app_structure(app_path):
                       check_component_patches(comp_kust, errors)
                       check_relative_paths(comp_kust, errors)
 
-    # Check Overlays
+    # Check Overlays (optional)
     overlays_dir = app_path / "overlays"
-    if not overlays_dir.exists():
-        errors.append(f"[MISSING] {app_path.name}/overlays/ directory")
-    else:
+    if overlays_dir.exists():
         # If overlays exists, check if at least one overlay exists with kustomization
         overlay_found = False
         for entry in overlays_dir.iterdir():
