@@ -8,8 +8,8 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
 
-resources:
-  - sealed-oauth-immich.yaml
+# OAuth client credentials are a cluster-bound SealedSecret:
+# clusters/hyperion/authentik/components/secrets/sealed-oauth-immich.yaml
 
 patches:
   - path: patch-blueprint-volume.yaml

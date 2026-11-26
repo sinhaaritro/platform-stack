@@ -5,5 +5,7 @@ components:
   # - bundles/personal-staging
   - bundles/personal-prod
   - bundles/selfsigned
-  - secrets/cloudflare-dns-aritrosinha
-  - secrets/cloudflare-dns-strawslabs
+  # Cloudflare DNS tokens are cluster-bound. Each cluster provides its own
+  # SealedSecret in clusters/<cluster>/cert-manager/components/secrets/.
+  # Required: networking/cloudflare-dns-aritrosinha  (key: api-token)
+  #           networking/cloudflare-dns-strawslabs   (key: api-token)
