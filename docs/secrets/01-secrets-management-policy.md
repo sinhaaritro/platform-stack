@@ -30,6 +30,11 @@ This includes, but is not limited to:
 -   **Service Configuration:** Database connection strings, authentication provider client secrets.
 -   **Personal Information:** Personal email addresses or domain names not intended for public use.
 
+> **Exception:** Kubernetes service DNS names (for example
+> `postgresql-18.storage.svc.cluster.local`) are non-sensitive configuration, not
+> secrets. External or private domain names and internal IP addresses remain
+> secrets. See [07 — Configuration Pattern](../app_pattern/07-configuration-pattern.md).
+
 ---
 
 ## 2. The Primary Tools: Ansible Vault & Sealed Secrets

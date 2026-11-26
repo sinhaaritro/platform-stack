@@ -122,7 +122,7 @@ then append it to `envFrom` with a JSON patch (ordered list):
       name: <app>-config
 ```
 
-Secrets always use `envFrom.secretRef` or `valueFrom.secretKeyRef`, never literals.
+Production secrets always use `envFrom.secretRef` or `valueFrom.secretKeyRef`, never literals.
 
 ### Render placeholders are allowed
 
