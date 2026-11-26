@@ -47,6 +47,7 @@ Instead of deep linear inheritance, we **compose** functionality from atomic pie
   - `prod` — Base + HA patch
   - `maintenance` — Base + scale-to-zero patch
 - **Exception:** Truly unique patches that will *never* be reused can live in the overlay folder, but this is rare.
+  - **Cluster values are never overlay content.** An overlay is a reusable profile (dev/prod). A host, credential, or any other cluster-specific value belongs in `clusters/<cluster>/<app>/`. See [07 — Configuration Pattern](./07-configuration-pattern.md).
 
 ### Layer 5: Cluster Implementation (The Deployment)
 

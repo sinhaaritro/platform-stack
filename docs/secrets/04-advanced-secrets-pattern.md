@@ -3,7 +3,7 @@
 ## Architecture Principles
 
 1. **SOLID Principles:** Each component handles a single responsibility (SealedSecrets for encryption, ESO for distribution).
-2. **Single Source of Truth:** Secrets exists in the apps namespace only. If another app needs the same secret (like a db secret), then ESO will make sure the secret is available in the consumer namespace.
+2. **Single Source of Truth:** A secret exists only in the Kubernetes namespace that owns it. If another app needs the same secret (like a db secret), then ESO will make sure the secret is available in the consumer namespace.
 3. **DRY (Don't Repeat Yourself):** Avoid duplicating encrypted secrets across multiple application states.
 4. **GitOps Native:** All secrets must be safely committed to the repository.
 5. **No Secret Store in Corporate Vaults:** Rely entirely on Kubernetes-native mechanisms (SealedSecrets) for the primary vault.

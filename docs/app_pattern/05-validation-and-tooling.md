@@ -8,6 +8,7 @@ This document describes the automated validation tools available for enforcing t
 2. [What It Checks](#2-what-it-checks)
 3. [Reading the Output](#3-reading-the-output)
 4. [Chart Inflation Script](#4-chart-inflation-script)
+5. [Configuration Pattern Checks](#5-configuration-pattern-checks)
 
 ---
 
@@ -99,3 +100,40 @@ python .agent/skills/kubernetes-management/scripts/inflate_chart.py [path_to_kus
 - **Must be deleted before committing** — it is a debug artifact only.
 
 See [Debugging Guide](./04-debugging-guide.md) for the full debugging workflow.
+
+---
+
+## 5. Configuration Pattern Checks
+
+These checks enforce [07 — Configuration Pattern](./07-configuration-pattern.md). They are manual/CI guards, not part of the Python structure validator. Run them from the repository root.
+
+### 5.1 No cluster values in the app catalog
+
+```sh
+grep -RnE 'postgresql-[0-9]+\.storage|redis-valkey\.storage|\.dpdns\.org|\.strawslabs\.com|192\.168\.' \
+  kubernetes/apps --include='*.yaml' --include='*.json' \
+  --exclude-dir=charts --exclude='values.schema.json'
+```
+
+Expected: **no output.** The app catalog contains only generic defaults and render placeholders.
+
+### 5.2 No SealedSecrets in the app catalog
+
+```sh
+grep -Rl 'kind: SealedSecret' kubernetes/apps
+```
+
+Expected: **no output.** SealedSecrets are encrypted for one cluster and must live under `clusters/<cluster>/<app>/components/secrets/`.
+
+### 5.3 Sensitive values come from a Secret
+
+```sh
+grep -RnE 'name: .*(PASSWORD|SECRET|TOKEN|KEY)' kubernetes/apps --include='*.yaml'
+```
+
+Review each hit:
+
+- It should be paired with `valueFrom:` / `secretKeyRef`, not `value:`.
+- A temporary `secretGenerator` must carry `# TODO: replace with a SealedSecret before merging`.
+
+This grep is a review aid, not a complete scanner.
