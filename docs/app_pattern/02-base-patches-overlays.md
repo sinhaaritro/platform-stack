@@ -170,3 +170,5 @@ Is it a shared feature? (HA, Maintenance, etc.)
 - **Correct:** Use `secretGenerator` + `valueFrom`, or SealedSecrets via the secrets component.
 
 > **See Also:** For the full secrets workflow, refer to [Creating Kubernetes Secrets](../secrets/03-creating-kubernetes-secrets.md).
+>
+> **See Also:** For where configuration values live (app vs cluster, sensitive vs non-sensitive), refer to [07 — Configuration Pattern](./07-configuration-pattern.md).

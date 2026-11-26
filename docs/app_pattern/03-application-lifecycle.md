@@ -187,6 +187,7 @@ spec:
 
 - [Directory Structure](./01-directory-structure.md) — Folder hierarchy and naming conventions.
 - [Base + Patches + Overlays](./02-base-patches-overlays.md) — The composition model and patching decision tree.
+- [Configuration Pattern](./07-configuration-pattern.md) — Where key/value and file config lives, sensitive vs non-sensitive.
 - [Debugging Guide](./04-debugging-guide.md) — Troubleshooting broken applications.
 - **Secrets Management:**
   - [Secrets Management Policy](../secrets/01-secrets-management-policy.md) — The cardinal rules for handling sensitive data.

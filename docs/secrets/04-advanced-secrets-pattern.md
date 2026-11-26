@@ -99,6 +99,19 @@ apps/
         └── secrets/
             ├── kustomization.yaml
             ├── cluster-secret-store.yaml      <-- The Bridge
-            ├── external-postgres-admin.yaml   <-- The Consumer
-            └── sealed-immich-db-credentials.yaml <-- (App-specific secrets remain SealedSecrets)
+            └── external-postgres-admin.yaml   <-- The Consumer
+
+clusters/
+└── hyperion/
+    └── immich/
+        └── components/
+            └── secrets/
+                └── sealed-immich-db-credentials.yaml  <-- Cluster-bound secret
 ```
+
+> **SealedSecrets are cluster-bound.** They are encrypted with one cluster's
+> controller key, so app-specific SealedSecrets belong in
+> `clusters/<cluster>/<app>/components/secrets/`, not in `apps/`. Only
+> cluster-agnostic resources (ClusterSecretStore, ExternalSecret) belong in the
+> app's `components/secrets/`. See
+> [07 — Configuration Pattern](../app_pattern/07-configuration-pattern.md).

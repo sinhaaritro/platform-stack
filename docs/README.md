@@ -51,6 +51,7 @@ How to write, structure, debug, and validate Kubernetes applications in this rep
 | [04 — Debugging Guide](./app_pattern/04-debugging-guide.md) | Troubleshooting K8s apps |
 | [05 — Validation & Tooling](./app_pattern/05-validation-and-tooling.md) | Linting, testing, CI checks |
 | [06 — Kubernetes Architecture](./app_pattern/06-kubernetes-architecture.md) | Cluster design, GitOps workflow |
+| [07 — Configuration Pattern](./app_pattern/07-configuration-pattern.md) | Key/value and file config: app template vs cluster values, secrets split |
 | [App Dependencies](./app_pattern/app-dependency.md) | Dependency graph between apps |
 
 ---
