@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: penpot
+  namespace: development
+  labels:
+    app.kubernetes.io/name: penpot
+    backuplabel.certificate: "true"
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - "penpot.hyperion.aritrosinha.dpdns.org"
+      secretName: penpot-tls
+  rules:
+    - host: "penpot.hyperion.aritrosinha.dpdns.org"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: penpot
+                port:
+                  number: 8080

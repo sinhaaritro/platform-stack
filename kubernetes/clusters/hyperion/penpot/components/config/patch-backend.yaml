@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: penpot-backend
+spec:
+  template:
+    spec:
+      containers:
+        - name: penpot-backend
+          env:
+            - name: PENPOT_PUBLIC_URI
+              value: "https://penpot.hyperion.aritrosinha.dpdns.org"
+            - name: PENPOT_DATABASE_URI
+              value: "postgresql://postgresql-19.storage.svc.cluster.local:5432/penpot"
+            - name: PENPOT_OBJECTS_STORAGE_S3_REGION
+              value: "us-east-1"
+            - name: PENPOT_OBJECTS_STORAGE_S3_BUCKET
+              value: "hyperion-penpot"
+            - name: PENPOT_OBJECTS_STORAGE_S3_ENDPOINT
+              value: "http://seaweedfs-s3.storage.svc:8333"

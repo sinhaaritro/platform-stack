@@ -1,0 +1,76 @@
+# Generic Penpot defaults. Cluster-specific values and secrets are supplied by
+# clusters/<cluster>/penpot/components/{config,secrets}.
+config:
+  publicUri: "https://penpot.invalid"
+  flags: "enable-registration enable-login-with-password disable-email-verification"
+  telemetryEnabled: false
+  existingSecret: penpot-secrets
+  secretKeys:
+    apiSecretKey: api-secret-key
+  postgresql:
+    host: "postgresql.invalid"
+    port: 5432
+    database: "penpot"
+    existingSecret: penpot-db-credentials
+    secretKeys:
+      usernameKey: DB_USERNAME
+      passwordKey: DB_PASSWORD
+  redis:
+    host: "valkey.invalid"
+    port: 6379
+    database: "0"
+    existingSecret: penpot-secrets
+    secretKeys:
+      redisUriKey: redis-uri
+  objectsStorage:
+    storageBackend: s3
+    s3:
+      region: "us-east-1"
+      bucket: "penpot-placeholder"
+      endpointURI: "http://s3.invalid"
+      existingSecret: penpot-s3
+      secretKeys:
+        accessKeyIDKey: access_key
+        secretAccessKey: secret_key
+  fileDataBackend: legacy-db
+
+# Assets are stored in S3; do not create the chart's RWO assets PVC.
+persistence:
+  assets:
+    enabled: false
+
+backend:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+frontend:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+exporter:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+adminConsole:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

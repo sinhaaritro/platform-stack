@@ -14,6 +14,7 @@ components:
   - ./components/velero-bucket
   - ./components/loki-bucket
   - ./components/mimir-bucket
+  - ./components/penpot-bucket
 
   # - ../../../apps/infrastructure/seaweedfs/components/maintenance # Uncomment to scale down statefulsets
 
@@ -37,5 +38,10 @@ replacements:
       - select:
           kind: Job
           name: s3-mimir-provision
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+      - select:
+          kind: Job
+          name: s3-penpot-provision
         fieldPaths:
           - spec.template.spec.containers.0.image

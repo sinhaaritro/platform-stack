@@ -1,0 +1,94 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: s3-penpot-provision
+  namespace: storage
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      annotations:
+        platform.stack/revision: "1"
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: s3-provision
+          image: seaweedfs-placeholder
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PENPOT_USER
+              value: "hyperion-penpot"
+            - name: PENPOT_BUCKET
+              value: "hyperion-penpot"
+            - name: S3_SECRET_NAME
+              value: "hyperion-penpot-s3"
+            - name: S3_ACTIONS
+              value: "Read,Write,List,Tagging,Delete"
+            - name: QUOTA_MB
+              value: "20480"
+            - name: TTL
+              value: ""
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hyperion-penpot-s3
+                  key: access_key
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hyperion-penpot-s3
+                  key: secret_key
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              echo "Waiting for SeaweedFS Master..."
+              MASTER="seaweedfs-master:9333"
+
+              until echo "s3.bucket.list" | weed shell -master=$MASTER >/dev/null 2>&1; do
+                echo "Waiting for master at $MASTER..."
+                sleep 2
+              done
+
+              echo "Configuring S3 user $PENPOT_USER..."
+              weed shell -master=$MASTER <<EOF
+              s3.configure -user=$PENPOT_USER -access_key=$S3_ACCESS_KEY -secret_key=$S3_SECRET_KEY -actions=$S3_ACTIONS -apply
+              EOF
+
+              # Remove any stale access keys for this user that do not match the sealed credential.
+              echo "Cleaning up stale access keys for $PENPOT_USER..."
+              echo "s3.accesskey.list -user=$PENPOT_USER" | weed shell -master=$MASTER 2>/dev/null \
+                | awk 'NR>1 {print $1}' \
+                | while read -r K; do
+                    case "$K" in
+                      "$S3_ACCESS_KEY") ;;
+                      *) echo "Deleting stale key: $K"; echo "s3.accesskey.delete -user=$PENPOT_USER -access_key=$K" | weed shell -master=$MASTER ;;
+                    esac
+                  done
+
+              echo "Creating bucket $PENPOT_BUCKET for user $PENPOT_USER..."
+              if ! echo "s3.bucket.list" | weed shell -master=$MASTER | grep -q "$PENPOT_BUCKET"; then
+                echo "s3.bucket.create -name=$PENPOT_BUCKET -owner=$PENPOT_USER" | weed shell -master=$MASTER
+              else
+                echo "Bucket $PENPOT_BUCKET already exists."
+              fi
+
+              if [ -n "$TTL" ]; then
+                echo "Applying TTL ($TTL) to bucket $PENPOT_BUCKET..."
+                echo "fs.configure -locationPrefix=/buckets/$PENPOT_BUCKET/ -ttl=$TTL -apply" | weed shell -master=$MASTER
+              fi
+
+              if [ -n "$QUOTA_MB" ]; then
+                echo "Applying quota ($QUOTA_MB MB) to bucket $PENPOT_BUCKET..."
+                echo "s3.bucket.quota -name=$PENPOT_BUCKET -sizeMB=$QUOTA_MB" | weed shell -master=$MASTER
+              fi
+
+              echo "Assigning strict bucket isolation..."
+              weed shell -master=$MASTER <<EOF
+              s3.configure -user=$PENPOT_USER -buckets=$PENPOT_BUCKET -apply
+              EOF
+
+              echo "$PENPOT_USER S3 service account and bucket provisioned!"

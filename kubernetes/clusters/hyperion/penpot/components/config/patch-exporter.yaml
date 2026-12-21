@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: penpot-exporter
+spec:
+  template:
+    spec:
+      containers:
+        - name: penpot-exporter
+          env:
+            - name: PENPOT_PUBLIC_URI
+              value: "https://penpot.hyperion.aritrosinha.dpdns.org"

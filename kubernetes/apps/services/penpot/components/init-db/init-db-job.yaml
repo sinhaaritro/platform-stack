@@ -1,0 +1,74 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: penpot-init-db
+  namespace: development
+  labels:
+    app.kubernetes.io/name: penpot
+    app.kubernetes.io/component: init-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: penpot
+        app.kubernetes.io/component: init-db
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: init-db
+          image: postgres:19-alpine
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              set -e
+              PG_HOST="postgresql-19.storage.svc.cluster.local"
+
+              echo "Waiting for PostgreSQL at $PG_HOST..."
+              until pg_isready -h "$PG_HOST" -U postgres -t 1 >/dev/null 2>&1; do
+                echo "  Postgres not ready. Retrying in 5s..."
+                sleep 5
+              done
+              echo "PostgreSQL is ready."
+
+              export PGPASSWORD="$ADMIN_PASSWORD"
+
+              psql -h "$PG_HOST" -U postgres -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1 \
+                || psql -h "$PG_HOST" -U postgres -v ON_ERROR_STOP=1 -c "CREATE USER \"$DB_USER\" WITH PASSWORD '$DB_PASSWORD';"
+
+              psql -h "$PG_HOST" -U postgres -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 \
+                || psql -h "$PG_HOST" -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
+          env:
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: penpot-postgres-admin
+                  key: POSTGRES_PASSWORD
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: penpot-db-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: penpot-db-credentials
+                  key: DB_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: penpot-db-credentials
+                  key: DB_DATABASE_NAME
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+  backoffLimit: 20

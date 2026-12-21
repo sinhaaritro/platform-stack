@@ -50,6 +50,12 @@ spec:
             replace: "false"
             wave: "15"
             waitFor: "Deployment/podinfo"
+          - app: penpot
+            namespace: development
+            serverSideApply: "true"
+            replace: "false"
+            wave: "15"
+            waitFor: "Deployment/penpot-backend,Deployment/penpot-frontend"
   template:
     metadata:
       name: "hyperion-{{.app}}"
