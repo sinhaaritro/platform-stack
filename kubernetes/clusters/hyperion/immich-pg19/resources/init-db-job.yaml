@@ -1,0 +1,61 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: immich-init-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  template:
+    spec:
+      containers:
+        - name: init-db
+          image: postgres:19-alpine
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for PostgreSQL at $PG_HOST..."
+              until pg_isready -h "$PG_HOST" -U postgres -t 1 > /dev/null 2>&1; do
+                echo "  Postgres not ready. Retrying in 5s..."
+                sleep 5
+              done
+              echo "PostgreSQL is ready."
+
+              export PGPASSWORD=$ADMIN_PASSWORD
+
+              psql -h "$PG_HOST" -U postgres -tc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1 \
+                || psql -h "$PG_HOST" -U postgres -c "CREATE USER \"$DB_USER\" WITH PASSWORD '$DB_PASSWORD' SUPERUSER;"
+
+              psql -h "$PG_HOST" -U postgres -c "ALTER ROLE \"$DB_USER\" SUPERUSER;"
+
+              psql -h "$PG_HOST" -U postgres -tc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'" | grep -q 1 \
+                || psql -h "$PG_HOST" -U postgres -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
+
+              psql -h "$PG_HOST" -U postgres -d "$DB_NAME" -c "CREATE EXTENSION IF NOT EXISTS vector CASCADE;"
+              psql -h "$PG_HOST" -U postgres -d "$DB_NAME" -c "CREATE EXTENSION IF NOT EXISTS vchord CASCADE;"
+              psql -h "$PG_HOST" -U postgres -d "$DB_NAME" -c "CREATE EXTENSION IF NOT EXISTS earthdistance CASCADE;"
+          env:
+            - name: PG_HOST
+              value: "postgresql-19.storage.svc.cluster.local"
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-19-admin
+                  key: POSTGRES_PASSWORD
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: immich-db-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: immich-db-credentials
+                  key: DB_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: immich-db-credentials
+                  key: DB_DATABASE_NAME
+      restartPolicy: Never
+  backoffLimit: 20

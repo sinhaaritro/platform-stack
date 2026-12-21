@@ -1,0 +1,57 @@
+controllers:
+  main:
+    containers:
+      main:
+        # DB and Redis credentials are injected by the test overlay
+        env: {}
+        image:
+          tag: v4.0.0
+
+    initContainers:
+      init-storage:
+        image:
+          repository: busybox
+          tag: latest
+        command:
+          - sh
+          - -c
+          - |
+            if [ -d /data ]; then
+              mkdir -p /data/library /data/upload /data/profile /data/thumbs /data/encoded-video /data/backups
+              for dir in library upload profile thumbs encoded-video backups; do
+                touch "/data/$dir/.immich"
+              done
+              chown -R 1000:1000 /data
+            else
+              echo "/data not found, skipping initialization"
+            fi
+        securityContext:
+          runAsUser: 0
+
+immich:
+  metrics:
+    enabled: false
+
+  persistence:
+    library:
+      existingClaim: immich
+
+server:
+  ingress:
+    main:
+      enabled: false
+      annotations: {}
+      hosts: []
+
+defaultPodOptions:
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: "OnRootMismatch"
+
+machine-learning:
+  persistence:
+    cache:
+      type: persistentVolumeClaim
+      existingClaim: immich-machine-learning-cache
