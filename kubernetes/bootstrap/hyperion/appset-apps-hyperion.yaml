@@ -9,15 +9,9 @@ spec:
     - list:
         # Waves start above core-infrastructure's max (12) because both sets
         # share project "default" and WaitFor gates are project-scoped.
-        # Chain: longhorn(core) -> pg18/couchdb -> authentik -> immich/obsidian
+        # Chain: longhorn(core) -> pg19/couchdb -> authentik -> immich/obsidian
         elements:
           # Tier 4 — datastores (need longhorn, wave 5 in core)
-          - app: postgresql-18
-            namespace: storage
-            serverSideApply: "true"
-            replace: "false"
-            wave: "13"
-            waitFor: "StatefulSet/postgresql-18"
           - app: postgresql-19
             namespace: storage
             serverSideApply: "true"
@@ -30,7 +24,7 @@ spec:
             replace: "false"
             wave: "13"
             waitFor: "StatefulSet/couchdb-couchdb"
-          # Tier 7 — identity (needs postgresql-18, valkey(core), sealed-secrets(core))
+          # Tier 7 — identity (needs postgresql-19, valkey(core), sealed-secrets(core))
           - app: authentik
             namespace: security
             serverSideApply: "true"
