@@ -84,6 +84,11 @@ variable "image_datastore" {
   default     = "local"
 }
 
+variable "dns_servers" {
+  description = "DNS servers passed to Proxmox cloud-init for every VM and LXC container in this stack. Use the LAN router so split-horizon names resolve and public DNS is forwarded normally."
+  type        = list(string)
+}
+
 # -----------------------------------------------------------------------------
 # MAIN RESOURCE DEFINITION
 # -----------------------------------------------------------------------------

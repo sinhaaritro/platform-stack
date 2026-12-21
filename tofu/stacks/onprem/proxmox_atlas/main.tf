@@ -145,7 +145,7 @@ module "proxmox_vms" {
   additional_disks = each.value.additional_disks
 
   # DNS
-  dns_servers = ["8.8.8.8"]
+  dns_servers = var.dns_servers
 }
 
 
@@ -203,7 +203,7 @@ module "proxmox_lxc" {
 
 
   # DNS
-  dns_servers = ["8.8.8.8"]
+  dns_servers = var.dns_servers
 }
 
 # ─── Step 6: Generate Ansible Inventory ───────────────────────────────────────

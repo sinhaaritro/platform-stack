@@ -20,6 +20,9 @@ target_node      = "atlas"
 target_datastore = "local-lvm"
 image_datastore  = "local"
 
+# DNS for every guest's cloud-init config (router split-horizon DNS)
+dns_servers = ["192.168.0.1"]
+
 # Resource Definations
 # This map defines all the VMs to be created by this stack. The map key is
 # used as the default name for the VM.
