@@ -14,4 +14,4 @@ spec:
       volumes:
         - name: pg-ext-immich
           configMap:
-            name: pg-ext-immich
+            name: pg-ext-immich-19

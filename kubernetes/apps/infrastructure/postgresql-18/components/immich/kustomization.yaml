@@ -3,7 +3,7 @@ kind: Component
 namespace: storage
 
 configMapGenerator:
-  - name: pg-ext-immich
+  - name: pg-ext-immich-18
     files:
       - install.sh
     options:
