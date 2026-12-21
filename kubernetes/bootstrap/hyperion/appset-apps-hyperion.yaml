@@ -18,6 +18,12 @@ spec:
             replace: "false"
             wave: "13"
             waitFor: "StatefulSet/postgresql-18"
+          - app: postgresql-19
+            namespace: storage
+            serverSideApply: "true"
+            replace: "false"
+            wave: "13"
+            waitFor: "StatefulSet/postgresql-19"
           - app: couchdb
             namespace: storage
             serverSideApply: "true"

@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgresql-19
+spec:
+  serviceName: postgresql-19
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgresql-19
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgresql-19
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:19.0-bookworm
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              PRELOAD_LIBS=""
+              for f in /etc/pg-extensions.d/*/install.sh; do
+                if [ -f "$f" ]; then . "$f"; fi
+              done
+              exec docker-entrypoint.sh postgres ${PRELOAD_LIBS:+ -c shared_preload_libraries="$PRELOAD_LIBS"}
+          env:
+            - name: POSTGRES_INITDB_ARGS
+              value: "--data-checksums"
+          securityContext:
+            # Work around Ubuntu 26.04 AppArmor profile stacking, which denies
+            # intra-container signals and makes gosu livelock before postgres starts.
+            appArmorProfile:
+              type: Unconfined
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: 5432
+              name: postgresql
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'exec pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER"'
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'exec pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER"'
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'exec pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER"'
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
