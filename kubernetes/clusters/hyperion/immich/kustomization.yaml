@@ -16,4 +16,4 @@ components:
   - ./components/config
   - ../../../apps/services/immich/components/metrics
   - ../../../apps/services/immich/components/backup-volumes
-  - ../../../apps/services/immich/components/maintenance
+  # - ../../../apps/services/immich/components/maintenance
