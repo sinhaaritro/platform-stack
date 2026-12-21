@@ -67,13 +67,28 @@ frontend:
       memory: 512Mi
 
 exporter:
+  # The WASM render worker is memory-hungry; 1Gi caused GC/CPU starvation and
+  # made /readyz time out. Keep one warm worker and give it headroom.
+  extraEnvs:
+    - name: PENPOT_WASM_WORKER_POOL_MAX
+      value: "1"
+    - name: PENPOT_WASM_WORKER_POOL_MIN
+      value: "1"
+  readinessProbe:
+    httpGet:
+      path: /readyz
+      port: http
+    timeoutSeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+    successThreshold: 1
   resources:
     requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      cpu: "1"
+      cpu: 500m
       memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 3Gi
 
 adminConsole:
   resources:
