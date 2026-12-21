@@ -12,14 +12,14 @@ spec:
     spec:
       containers:
         - name: init-db
-          image: postgres:18-alpine
+          image: postgres:19-alpine
           command:
             - /bin/sh
             - -c
             - |
               echo "Secrets injected successfully! Proceeding..."
 
-              PG_HOST="postgresql-18.storage.svc.cluster.local"
+              PG_HOST="postgresql-19.storage.svc.cluster.local"
 
               # 1. Wait until PostgreSQL is actually reachable
               echo "Waiting for PostgreSQL at $PG_HOST..."
@@ -51,7 +51,7 @@ spec:
             - name: ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-18-admin
+                  name: postgres-19-admin
                   key: POSTGRES_PASSWORD
                   # optional: true
             - name: DB_USER
