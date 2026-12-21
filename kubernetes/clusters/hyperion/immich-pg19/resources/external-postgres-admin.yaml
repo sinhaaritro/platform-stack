@@ -3,6 +3,7 @@ kind: ExternalSecret
 metadata:
   name: postgres-19-admin
   annotations:
+    argocd.argoproj.io/hook: PreSync
     argocd.argoproj.io/sync-wave: "-2"
 spec:
   refreshInterval: 1m
