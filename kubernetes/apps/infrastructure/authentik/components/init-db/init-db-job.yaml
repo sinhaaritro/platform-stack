@@ -4,9 +4,9 @@ metadata:
   name: authentik-init-db
   namespace: security
   annotations:
-    # argocd.argoproj.io/hook: PreSync
-    # argocd.argoproj.io/hook-delete-policy: HookSucceeded
     argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   template:
     spec:
@@ -18,7 +18,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: init-db
-          image: postgres:18-alpine
+          image: postgres:19-alpine
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -29,7 +29,7 @@ spec:
             - -c
             - |
               export PGPASSWORD=$ADMIN_PASSWORD
-              PG_HOST="postgresql-18.storage.svc.cluster.local"
+              PG_HOST="postgresql-19.storage.svc.cluster.local"
 
               # Wait until PostgreSQL is ready (max 5 minutes)
               echo "Waiting for PostgreSQL at $PG_HOST..."
@@ -59,7 +59,7 @@ spec:
             - name: ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-18-admin
+                  name: postgres-19-admin
                   key: POSTGRES_PASSWORD
             - name: DB_USER
               valueFrom:

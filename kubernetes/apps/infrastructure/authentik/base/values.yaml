@@ -3,7 +3,7 @@ authentik:
   error_reporting:
     enabled: true
   postgresql:
-    host: "postgresql-18.storage.svc.cluster.local"
+    host: "postgresql-19.storage.svc.cluster.local"
     user: "file:///postgres-creds/username"
     password: "file:///postgres-creds/password"
 
