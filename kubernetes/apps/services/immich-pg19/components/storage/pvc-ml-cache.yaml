@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/instance: immich
 spec:
   accessModes:
-    - ReadWriteOnce
+    - ReadWriteMany
   storageClassName: longhorn
   resources:
     requests:
