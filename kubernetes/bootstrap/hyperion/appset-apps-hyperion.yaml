@@ -44,12 +44,6 @@ spec:
             replace: "false"
             wave: "15"
             waitFor: "Deployment/immich-server"
-          - app: immich-pg19
-            namespace: immich-pg19
-            serverSideApply: "true"
-            replace: "false"
-            wave: "15"
-            waitFor: "Deployment/immich-server"
           - app: obsidian
             namespace: personal
             serverSideApply: "true"
