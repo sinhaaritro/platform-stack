@@ -31,7 +31,7 @@ This includes, but is not limited to:
 -   **Personal Information:** Personal email addresses or domain names not intended for public use.
 
 > **Exception:** Kubernetes service DNS names (for example
-> `postgresql-18.storage.svc.cluster.local`) are non-sensitive configuration, not
+> `postgresql-19.storage.svc.cluster.local`) are non-sensitive configuration, not
 > secrets. External or private domain names and internal IP addresses remain
 > secrets. See [07 — Configuration Pattern](../app_pattern/07-configuration-pattern.md).
 

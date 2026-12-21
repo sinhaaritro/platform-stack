@@ -7,7 +7,7 @@
 | **Refresh** | 15s |
 | **Audience** | You wearing the DBA hat — database performance, query health, replication monitoring |
 
-> **Purpose:** Deep visibility into both PostgreSQL instances — PG14 (Authentik) and PG18 (Immich). Covers connection management, transaction throughput, cache efficiency, storage growth, lock contention, replication health, and slow query investigation. These are the two most critical stateful services on the platform — if either database is degraded, the application it backs is degraded.
+> **Purpose:** Deep visibility into both PostgreSQL instances — PG14 (legacy) and PG19 (Immich, Authentik). Covers connection management, transaction throughput, cache efficiency, storage growth, lock contention, replication health, and slow query investigation. These are the two most critical stateful services on the platform — if either database is degraded, the application it backs is degraded.
 
 **← Back to [Dashboard Catalog](../README.md#-dba-2-dashboards)**
 
@@ -20,7 +20,7 @@ PostgreSQL PG14 (Authentik) — port 5432
   │
   └──→ pg_exporter (sidecar or standalone, port 9187/metrics)  ← NEEDS TO BE DEPLOYED
         │
-PostgreSQL PG18 (Immich) — port 5432
+PostgreSQL PG19 (Immich, Authentik) — port 5432
   │
   └──→ pg_exporter (sidecar or standalone, port 9187/metrics)  ← NEEDS TO BE DEPLOYED
         │
@@ -33,7 +33,7 @@ PostgreSQL PG18 (Immich) — port 5432
 
 > [!WARNING]
 > **Blocker:** Neither PostgreSQL instance currently has a metrics exporter. You need to:
-> 1. Deploy `postgres_exporter` (or `pg_exporter`) for both PG14 and PG18 — either as a sidecar container in each PG pod, or as a standalone deployment per instance.
+> 1. Deploy `postgres_exporter` (or `pg_exporter`) for PG14 and PG19 — either as a sidecar container in each PG pod, or as a standalone deployment per instance.
 > 2. Add a `postgres` scrape block to Alloy `custom-config` targeting both exporter endpoints.
 >
 > Without this, every panel on this dashboard will show "no data." The exporter uses the `DATA_SOURCE_NAME` env var to connect to PostgreSQL — you'll need read-only credentials for each instance.
@@ -45,7 +45,7 @@ PostgreSQL PG18 (Immich) — port 5432
 
 ## Dashboard Layout
 
-Organized into **5 tabs**. The Grafana variable `$instance` (dropdown: `pg14-authentik`, `pg18-immich`) filters every panel so you can view one database at a time or both side-by-side.
+Organized into **5 tabs**. The Grafana variable `$instance` (dropdown: `pg14-authentik`, `pg19-immich`) filters every panel so you can view one database at a time or both side-by-side.
 
 ---
 

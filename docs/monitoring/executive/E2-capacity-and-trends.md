@@ -54,7 +54,7 @@ Single-screen, no tabs. Panels organized by resource type, each with a current v
 
 | Panel | Type | Query | Rationale |
 |-------|------|-------|-----------|
-| **Database Size Trend (30d)** | Time series (per database) | `pg_database_size_bytes` over time | Per-database growth for Authentik (PG14) and Immich (PG18). Immich will likely dominate due to media metadata storage. |
+| **Database Size Trend (30d)** | Time series (per database) | `pg_database_size_bytes` over time | Per-database growth for Authentik and Immich (PG19 and legacy PG14). Immich will likely dominate due to media metadata storage. |
 | **Database Projected Size (30d)** | Stat (per database) | `predict_linear(pg_database_size_bytes[30d:1h], 30*86400)` | "In 30 days, the Immich database will be X GB." Cross-reference with the PVC capacity from [S4](../sre/STORAGE.md) to know if the volume needs resizing. |
 | **Cache Storage (Valkey + CouchDB)** | Time series | `redis_memory_used_bytes{job="valkey"}`, `couchdb_database_disk_size_bytes` | Non-relational data store growth. Valkey memory usage should be stable (cache with TTLs); CouchDB disk size tracks Obsidian note volume. |
 

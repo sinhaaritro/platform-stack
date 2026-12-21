@@ -53,7 +53,7 @@ spec:
           env:
             # non-sensitive → literal value
             - name: DB_HOST
-              value: postgresql-18.storage.svc.cluster.local
+              value: postgresql-19.storage.svc.cluster.local
             - name: DB_NAME
               value: authentik
             - name: SMTP_HOST
@@ -154,7 +154,7 @@ Follow [the secrets policy](../secrets/01-secrets-management-policy.md). If unsu
 
 | Non-sensitive → `value` | Sensitive → `valueFrom` |
 |---|---|
-| Service DNS names (`postgresql-18.storage.svc.cluster.local`) | Passwords, passwords in connection strings |
+| Service DNS names (`postgresql-19.storage.svc.cluster.local`) | Passwords, passwords in connection strings |
 | Ports, database names | API keys, tokens, client secrets |
 | Feature flags, log levels, timeouts | Private keys, certificates |
 | Public URLs, non-personal addresses | `secret_key`, signing keys |
@@ -191,7 +191,7 @@ DB_NAME: app
 # clusters/<cluster>/<app>/components/config/patch-config.yaml
 env:
   - name: DB_HOST
-    value: postgresql-18.storage.svc.cluster.local
+    value: postgresql-19.storage.svc.cluster.local
   - name: DB_PORT
     value: "5432"
   - name: DB_NAME

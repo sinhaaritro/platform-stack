@@ -32,7 +32,7 @@
       }
     ],
     "cursorSync": "Off",
-    "description": "PostgreSQL Dashboard — PG14 (Authentik) and PG18 (Immich) health, performance, and capacity",
+    "description": "PostgreSQL Dashboard — PG14 (legacy) and PG19 (Immich, Authentik) health, performance, and capacity",
     "editable": true,
     "links": [],
     "liveNow": false,
@@ -2437,7 +2437,7 @@
                   ]
                 }
               },
-              "title": "PG18 - Immich DB"
+              "title": "PG19 - Immich/Authentik DB"
             }
           },
           {

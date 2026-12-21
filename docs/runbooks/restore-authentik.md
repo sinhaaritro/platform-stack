@@ -31,19 +31,19 @@ kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-securit
 #### 1b. Create the `restore` namespace and copy the admin secret
 ```bash
 kubectl create ns restore
-kubectl -n storage get secret postgres-18-admin -o json \
+kubectl -n storage get secret postgres-19-admin -o json \
   | jq 'del(.metadata.resourceVersion,.metadata.uid,.metadata.creationTimestamp,.metadata.ownerReferences) | .metadata.namespace="restore"' \
   | kubectl apply -f -
 ```
-The import job needs `postgres-18-admin` in the `restore` namespace. If `jq` is unavailable, use Python instead:
+The import job needs `postgres-19-admin` in the `restore` namespace. If `jq` is unavailable, use Python instead:
 
 ```bash
-kubectl -n storage get secret postgres-18-admin -o json \
-  | python3 -c 'import json,sys; d=json.load(sys.stdin); d["metadata"]={"name":"postgres-18-admin","namespace":"restore"}; print(json.dumps(d))' \
+kubectl -n storage get secret postgres-19-admin -o json \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); d["metadata"]={"name":"postgres-19-admin","namespace":"restore"}; print(json.dumps(d))' \
   | kubectl apply -f -
 ```
 
-> **Fast path:** skip this entire step. The live `security` namespace already has `postgres-18-admin` and `authentik-db-credentials`, which the import job uses.
+> **Fast path:** skip this entire step. The live `security` namespace already has `postgres-19-admin` and `authentik-db-credentials`, which the import job uses.
 
 #### 1c. Apply the namespace-mapped restore
 Edit `kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore.yaml` — replace `BACKUP_NAME` with the backup name from 1a — then apply:
@@ -110,7 +110,7 @@ The job: waits for PostgreSQL → terminates connections → drops the `authenti
 ### 3. Verify data restored
 
 ```bash
-kubectl -n storage exec postgresql-18-0 -- psql -U postgres -d authentik -c \
+kubectl -n storage exec postgresql-19-0 -- psql -U postgres -d authentik -c \
   'select id, uuid, username, email from authentik_core_user order by id;'
 # Expected: the original users/UUIDs, e.g. akadmin and aritrosinha
 

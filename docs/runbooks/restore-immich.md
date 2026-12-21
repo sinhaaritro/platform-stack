@@ -126,7 +126,7 @@ zcat /data/backups/<dump>.sql.gz | \
 
 ## Notes & Gotchas
 
-- **Version pinning**: the dump filename embeds the Immich + PG version (`immich-db-backup-<timestamp>-v3.1.0-pg18.4.sql.gz`). Immich does not support downgrades — restore with the same or newer server version. The chart image is pinned in Git, so a rebuilt cluster boots the same version.
+- **Version pinning**: the dump filename embeds the Immich + PG version (`immich-db-backup-<timestamp>-v4.0.0-pg19.0.sql.gz`). Immich does not support downgrades — restore with the same or newer server version. The chart image is pinned in Git, so a rebuilt cluster boots the same version.
 - **DB dump freshness**: daily at 02:00 UTC, keep 14. RPO for the DB = **1 day while the NAS survives**. The offsite copy syncs monthly, so a full NAS/site loss has a DB RPO of up to ~1 month.
 - **Triggering a dump manually**: `POST /api/jobs` with `{"name":"backup-database"}` (admin session/API key). Logs show `Database Backup Starting/Success`.
 - **The DB is not on the NAS**: a rebuilt cluster always starts with an empty Postgres — the dump in `backups/` is the bridge. The NAS ZFS snapshot (B) protects against data corruption/deletion while the HDD survives; it does not contain the DB. **ZFS snapshots are currently disabled** (`snapshots.enabled=false`), so there is no local rollback for accidental media deletion.

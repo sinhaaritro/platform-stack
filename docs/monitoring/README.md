@@ -139,7 +139,7 @@ Each Grafana folder maps to a **persona**. Access control is handled via **Authe
 
 | # | Dashboard | Purpose | Key Panels | Detail Doc |
 |---|-----------|---------|------------|------------|
-| B1 | **PostgreSQL** | PG14 + PG18 health (Authentik, Immich DBs) | Connections (active/idle), TPS, cache hit ratio, database sizes, deadlocks, replication lag, slow query log panel | [B1-postgresql.md](dba/B1-postgresql.md) |
+| B1 | **PostgreSQL** | PG14 + PG19 health (Immich, Authentik DBs) | Connections (active/idle), TPS, cache hit ratio, database sizes, deadlocks, replication lag, slow query log panel | [B1-postgresql.md](dba/B1-postgresql.md) |
 | B2 | **Cache & Document Stores** | Valkey (primary) + Redis (legacy, until removed) + CouchDB | Valkey: connected clients, memory usage, hit rate, evictions, commands/sec, latency. CouchDB: HTTP request rate, doc count, request latency. Redis: basic up/down + connection count (sunset indicator) | [B2-cache-and-document-stores.md](dba/B2-cache-and-document-stores.md) |
 
 ---
@@ -200,7 +200,7 @@ We build Phase 1 first, then expand. Each module is a self-contained Grafana das
 | | Platform Overview | E1 | High | Depends on S1 + S2 data being available |
 | **Phase 3** | Storage | S4 | High | Add Longhorn metrics to Alloy, fix empty SeaweedFS dashboard |
 | | Networking & Ingress | S3 | High | Add Traefik + cert-manager metrics to Alloy |
-| **Phase 4** | PostgreSQL | B1 | Medium | Deploy pg_exporter for PG14 + PG18 |
+| **Phase 4** | PostgreSQL | B1 | Medium | Deploy pg_exporter for PG14 + PG19 |
 | | Cache & Document Stores | B2 | Medium | Add Valkey + CouchDB metrics to Alloy |
 | **Phase 5** | Application Health | D1 | Medium | Depends on Traefik metrics (Phase 3) + Loki |
 | | Immich | D4 | Medium | Add Immich scrape to Alloy ✅, `IMMICH_HOST` fix ✅, alert rules in Mimir Ruler |
