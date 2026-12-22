@@ -17,4 +17,4 @@ spec:
             - name: PENPOT_OBJECTS_STORAGE_S3_BUCKET
               value: "hyperion-penpot"
             - name: PENPOT_OBJECTS_STORAGE_S3_ENDPOINT
-              value: "http://seaweedfs-s3.storage.svc:8333"
+              value: "http://seaweedfs-s3.storage.svc.cluster.local:8333"
