@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seaweedfs-s3
+spec:
+  template:
+    spec:
+      containers:
+        - name: seaweedfs
+          env:
+            # Pin the host:port used to verify S3 signatures to the S3 service
+            # FQDN. Penpot's frontend nginx follows presigned asset redirects;
+            # without this, SeaweedFS sees a Host header that does not match
+            # the signed host and returns SignatureDoesNotMatch (403).
+            - name: S3_EXTERNAL_URL
+              value: "http://seaweedfs-s3.storage.svc.cluster.local:8333"

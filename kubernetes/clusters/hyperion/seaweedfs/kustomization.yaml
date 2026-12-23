@@ -15,6 +15,7 @@ components:
   - ./components/loki-bucket
   - ./components/mimir-bucket
   - ./components/penpot-bucket
+  - ./components/s3-external-url
 
   # - ../../../apps/infrastructure/seaweedfs/components/maintenance # Uncomment to scale down statefulsets
 
