@@ -5,3 +5,12 @@ namespace: development
 resources:
   - ingress-aritrosinha.yaml
   - cert-aritrosinha.yaml
+  # Public strawslabs alias — kept disabled. Enable all three together when
+  # Penpot is upgraded to 2.21+ (PENPOT_TRUSTED_ORIGINS support):
+  #   1. Uncomment these two resources.
+  #   2. Uncomment the Cloudflare tunnel ingress + DNS entries in
+  #      tofu/stacks/cloud/cloudflare_alexandria/schema.tfvars.
+  #   3. Switch PENPOT_PUBLIC_URI and add PENPOT_TRUSTED_ORIGINS in
+  #      components/config patches.
+  # - ingress-strawslabs.yaml
+  # - cert-strawslabs.yaml

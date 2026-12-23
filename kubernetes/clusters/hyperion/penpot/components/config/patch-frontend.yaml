@@ -8,5 +8,12 @@ spec:
       containers:
         - name: penpot-frontend
           env:
+            # Public canonical URL switch (uncomment when enabling the strawslabs alias):
+            # - name: PENPOT_PUBLIC_URI
+            #   value: "https://penpot-hyperion.strawslabs.com"
             - name: PENPOT_PUBLIC_URI
               value: "https://penpot.hyperion.aritrosinha.dpdns.org"
+            # Local alias when PENPOT_PUBLIC_URI is the public URL.
+            # Requires Penpot 2.21+ (PENPOT_TRUSTED_ORIGINS is not in 2.20.0):
+            # - name: PENPOT_TRUSTED_ORIGINS
+            #   value: "https://penpot.hyperion.aritrosinha.dpdns.org"

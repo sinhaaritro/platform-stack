@@ -59,6 +59,15 @@ cloudflare = {
             origin_server_name = "grafana-hyperion.strawslabs.com"
           }
         },
+        # Penpot public alias — commented out; enable with the Penpot
+        # strawslabs Ingress/Certificate and dual-origin config (Penpot 2.21+):
+        # {
+        #   hostname = "penpot-hyperion.strawslabs.com"
+        #   service  = "https://192.168.0.240:443"
+        #   origin_request = {
+        #     origin_server_name = "penpot-hyperion.strawslabs.com"
+        #   }
+        # },
         {
           hostname       = "atlas.olympus.aritrosinha.dpdns.org"
           service        = "https://192.168.0.2:8006"
@@ -89,6 +98,12 @@ cloudflare = {
           hostname  = "grafana-hyperion"
           proxied   = true
         },
+        # Penpot public alias DNS — commented out; enable with the tunnel ingress above:
+        # {
+        #   zone_name = "strawslabs.com"
+        #   hostname  = "penpot-hyperion"
+        #   proxied   = true
+        # },
         {
           zone_name = "aritrosinha.dpdns.org"
           hostname  = "atlas.olympus"

@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: penpot-cert-strawslabs
+  namespace: development
+  labels:
+    backuplabel.certificate: "true"
+spec:
+  secretName: penpot-cert-strawslabs-tls
+  issuerRef:
+    name: letsencrypt-prod-strawslabs
+    kind: ClusterIssuer
+  dnsNames:
+    - "penpot-hyperion.strawslabs.com"
+  secretTemplate:
+    labels:
+      backuplabel.certificate: "true"

@@ -8,5 +8,8 @@ spec:
       containers:
         - name: penpot-exporter
           env:
+            # Public canonical URL switch (uncomment when enabling the strawslabs alias):
+            # - name: PENPOT_PUBLIC_URI
+            #   value: "https://penpot-hyperion.strawslabs.com"
             - name: PENPOT_PUBLIC_URI
               value: "https://penpot.hyperion.aritrosinha.dpdns.org"
