@@ -18,13 +18,6 @@ resources = {
       block_public_access                = true
       noncurrent_version_expiration_days = 14
     }
-    "immich" = {
-      bucket_name                        = "hyperion-immich-file"
-      versioning                         = true
-      force_destroy                      = false
-      block_public_access                = true
-      noncurrent_version_expiration_days = 14
-    }
     "homelab" = {
       bucket_name                        = "atlas-homelab"
       versioning                         = true
@@ -74,13 +67,20 @@ resources = {
               # version and returns 403 Forbidden otherwise.
               "s3:GetObjectVersion",
               "s3:DeleteObjectVersion",
-              "s3:ListBucketVersions"
+              "s3:ListBucketVersions",
+              # Required to thaw GLACIER / DEEP_ARCHIVE objects before download.
+              # Without this, `rclone backend restore` and `aws s3api
+              # restore-object` both fail with AccessDenied and a cold backup
+              # cannot be recovered at all.
+              "s3:RestoreObject",
+              # Read-only visibility into bucket lifecycle/versioning config,
+              # used by restore drills to confirm retention behaviour.
+              "s3:GetBucketLifecycleConfiguration",
+              "s3:GetBucketVersioning"
             ]
             Resource = [
               "arn:aws:s3:::hyperion-velero-backups",
               "arn:aws:s3:::hyperion-velero-backups/*",
-              "arn:aws:s3:::hyperion-immich-file",
-              "arn:aws:s3:::hyperion-immich-file/*",
               "arn:aws:s3:::atlas-homelab",
               "arn:aws:s3:::atlas-homelab/*"
             ]
