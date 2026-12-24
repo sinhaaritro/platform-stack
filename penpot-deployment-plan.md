@@ -54,6 +54,14 @@ Design confirmed; implementation pending. All backup content in §§1.2 and 6–
 | **Monitoring / alerting** | **Included in backup implementation:** alert on backup job failures/staleness, missed Velero schedules, BSL unreachable, and rclone CronJob failure; add to existing monitoring/backup docs. |
 | **Restore/verification** | Included: restore procedure + `docs/runbooks/restore-penpot.md`; verify via restore drill. |
 
+### Backup tool boundaries and retention mechanics (Velero + rclone)
+
+- **Velero cannot back up S3 buckets or individual S3 objects.** It backs up Kubernetes API resources and PersistentVolume data (storage snapshots or Kopia filesystem backup). That is why the PostgreSQL `pg_dump` PVC is backed up by Velero, while SeaweedFS bucket `hyperion-penpot` is backed up by rclone.
+- **rclone does not back up Kubernetes resources, PVCs, or PostgreSQL.** It only mirrors the configured S3-compatible bucket to the client-side encrypted backup remote.
+- **Velero retention is per schedule TTL:** `daily-penpot` = 30 days (`720h`), `daily-obsidian` = 30 days, `daily-security` = 45 days, `ssl-certs` = 60 days. TTL controls how long each backup remains listed/restorable.
+- **S3 `noncurrent_version_expiration_days` is different from backup TTL:** it only deletes old hidden versions after an object is overwritten/deleted. Current objects are untouched. The existing 14-day setting on `hyperion-velero-backups` is hidden-version cleanup only, not a 14-day backup lifespan. The asset backup bucket uses 30-day noncurrent-version cleanup to match the agreed 30-day retention. Optionally align `hyperion-velero-backups` to 30 days for consistency; not required for restore availability.
+- **Split destinations are intentional:** existing `hyperion-velero-backups` receives Velero/Kopia DB dumps (Penpot schedule TTL 30 days); new asset bucket (proposed `hyperion-penpot-backups`, bucket name pending confirmation) receives rclone-crypt assets with its own 30-day lifecycle. Both use the single existing `sa-musashi` / `velero-backup` IAM user with policy extended for the asset bucket.
+
 ## 2. Application Catalog — `kubernetes/apps/services/penpot/`
 
 ### `base/` (Phase 1)
