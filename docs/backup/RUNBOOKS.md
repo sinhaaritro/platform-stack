@@ -346,6 +346,8 @@ kubectl delete ns restore
 kubectl delete restore <APP>-restore -n backup
 ```
 
+> **Concrete worked example:** [`docs/runbooks/restore-penpot.md`](../runbooks/restore-penpot.md) — Penpot Velero DB dump + rclone crypt asset restore.
+
 ---
 
 ## Template D: App with NFS/NAS User Data
@@ -448,6 +450,7 @@ kubectl get bsl -n backup
 #     b) Photo library — Immich runbook (NAS dataset + in-app DB dump; NOT Velero/Template C)
 #     c) Document vaults — Template B
 #     d) SSL certificates — Template A (or wait for cert-manager)
+#     e) Penpot — docs/runbooks/restore-penpot.md (Velero DB dump + rclone assets)
 
 # 11. Restore NFS data — Template D
 #     For each app with NFS data, restore the NAS dataset first, then the app.
@@ -479,3 +482,4 @@ kubectl get pods -A | grep -v Running | grep -v Completed
 | [MONITORING.md](./MONITORING.md) | Periodic restore drills, alerting |
 | [CAPACITY_PLANNING.md](./CAPACITY_PLANNING.md) | Backup size estimation, cost model |
 | [`docs/runbooks/restore-immich.md`](../runbooks/restore-immich.md) | App-specific Immich restore (NAS-owned, no Velero) — concrete instance of Template D |
+| [`docs/runbooks/restore-penpot.md`](../runbooks/restore-penpot.md) | Penpot restore (Velero DB dump + rclone crypt assets) — concrete instance of Template C + asset path |

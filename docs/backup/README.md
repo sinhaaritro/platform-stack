@@ -165,9 +165,10 @@ Immich is the first app that provides its **own** backup mechanism, so Velero is
 | Database dumps (hook-based apps) | ✅ Pre-backup hooks | Velero | AWS S3 | Daily (triggered before Velero) | 30 days |
 | NFS user data (per-app) | 🟢 Active | rclone on NAS | Cloud S3 | Per-app policy | Per-app versions |
 | Immich dataset (media + DB dumps) | ✅ NAS-owned | NAS ZFS + rclone | NAS local / Cloud S3 | NAS policy | Per NAS policy (Velero not used) |
+| Penpot assets (SeaweedFS S3 bucket) | ✅ | rclone CronJob (crypt) | AWS `hyperion-app-backups/apps/penpot/assets` | Daily (21:45 UTC) | 30 days (noncurrent) |
 | ZFS snapshots | ✅ Local | ZFS (automated) | Local HDD pool | Daily | Per retention policy |
 | Proxmox VMs | ❌ Intentional | N/A | N/A | N/A | IaC rebuilds |
-| SeaweedFS data | ❌ Intentional | N/A | N/A | N/A | Replayable |
+| SeaweedFS observability blobs (Loki/Mimir/Tempo) | ❌ Intentional | N/A | N/A | N/A | Replayable; app data buckets are backed up separately |
 | Git repo | ✅ Inherent | Git | GitHub | Every push | Full history |
 
 ### Explicit Exclusions
@@ -185,7 +186,7 @@ Immich is the first app that provides its **own** backup mechanism, so Velero is
 
 | Priority | Item | Status | Depends On |
 |---|---|---|---|
-| 🔴 P0 | Deploy PrometheusRules for Velero alerting | Not started | Prometheus Operator deployed |
+| 🔴 P0 | Activate backup alert rules (Velero + Penpot rclone manifest in Git) | Manifest prepared; evaluation pending | Prometheus Operator or Mimir ruler ingest |
 | 🔴 P0 | Define and run first restore drill | Not started | This document (procedure) |
 | 🟠 P1 | Activate SeaweedFS BSL (dual-write schedules) | Not started | SSD capacity verification |
 | 🟡 P2 | Configure S3 Lifecycle policies (Standard → Glacier) | Not started | Cost analysis approval |
@@ -211,6 +212,7 @@ Immich is the first app that provides its **own** backup mechanism, so Velero is
 | [`docs/storage/LONGHORN.md`](../storage/LONGHORN.md) | Longhorn PVC details — Velero backs these up |
 | [`docs/storage/NFS.md`](../storage/NFS.md) | NFS user data — rclone/NAS backs this up |
 | [`docs/runbooks/restore-immich.md`](../runbooks/restore-immich.md) | Immich-specific restore (NAS-owned, no Velero) — the authoritative flow for the single-app exception |
+| [`docs/runbooks/restore-penpot.md`](../runbooks/restore-penpot.md) | Penpot restore (Velero DB dump + rclone crypt assets) |
 | [`docs/storage/CAPACITY_PLANNING.md`](../storage/CAPACITY_PLANNING.md) | Storage budget — backup adds to the SSD-tier budget |
 | [`docs/storage/SEAWEEDFS.md`](../storage/SEAWEEDFS.md) | SeaweedFS — hosts the local BSL for Velero |
 | [`docs/secrets/`](../secrets/) | SealedSecrets — Velero repo password, rclone credentials |

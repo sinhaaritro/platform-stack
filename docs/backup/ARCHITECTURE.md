@@ -150,9 +150,10 @@ All schedules use a staggered daily window to avoid I/O contention:
 
 | Schedule Name | Cron (UTC) | IST Equivalent | Namespace | Label Selector | PVC Backup | Retention |
 |---|---|---|---|---|---|---|
-| `daily-security` | `0 21 * * *` | 02:30 AM | `security` | None (full namespace) | ✅ fs-backup | 14 days |
+| `daily-security` | `0 21 * * *` | 02:30 AM | `security` | None (full namespace) | ✅ fs-backup | 45 days |
 | `daily-obsidian` | `30 21 * * *` | 03:00 AM | `personal` | `app: obsidian` | ✅ fs-backup | 30 days |
 | `ssl-certs` | `30 21 * * 6` | 03:00 AM (Sun) | `*` (all) | `backuplabel.certificate: "true"` | ❌ Resources only | 60 days |
+| `daily-penpot` | `0 22 * * *` | 03:30 AM | `development` | `app.kubernetes.io/name: penpot` | ✅ fs-backup (DB dump PVC) | 30 days |
 
 > **Not every app uses Velero.** Immich provides its own in-app DB dump and stores all data on the NAS, so it has **no** Velero schedule. See [Immich — NAS-Owned Backup](./README.md#immich--nas-owned-backup-no-velero) and [`docs/runbooks/restore-immich.md`](../runbooks/restore-immich.md).
 
@@ -206,6 +207,20 @@ Offsite backups run on the NAS/Proxmox host (`atlas`), not in Kubernetes. The `n
 Per-job policy (source, target, mode, schedule, storage class, excludes) comes from `topology.nodes.<node>.storage.backup.rclone.jobs`. The NAS is the single owner; do not run an in-cluster CronJob.
 
 > **Immich:** media and the in-app DB dumps live on the NAS. Offsite is NAS-owned rclone; the DB is restored through Immich's maintenance UI. See [`docs/runbooks/restore-immich.md`](../runbooks/restore-immich.md).
+
+### In-Cluster App Object Backups (rclone CronJob — Penpot)
+
+In-cluster apps with object-storage data (not Kubernetes PVCs) use a separate rclone CronJob instead of Velero. Penpot is the first app:
+
+- Source: SeaweedFS S3 bucket `hyperion-penpot` (`seaweedfs-s3.storage.svc.cluster.local:8333`).
+- Destination: AWS S3 `s3://hyperion-app-backups/apps/penpot/assets/` — a client-side `rclone crypt` remote (`penpot-crypt`, contents + filenames encrypted).
+- Job: `penpot-assets-backup` CronJob in `development`, daily at `21:45 UTC` (before the `22:00 UTC` Velero `daily-penpot` backup).
+- Config: SealedSecret `penpot-rclone` (`rclone.conf`) with SeaweedFS source credentials, AWS backup credentials (shared `sa-musashi` IAM user), and a Penpot-specific crypt password/salt.
+- Retention: S3 bucket versioning + `noncurrent_version_expiration_days = 30`; `--max-delete 100` guard in the sync. rclone crypt exposes no hashes, so sync uses size + modtime rather than `--checksum`.
+- Penpot's PostgreSQL dump is **not** in this bucket — it is backed up by Velero/Kopia to `hyperion-velero-backups` via the `penpot-db-dump` pre-backup hook.
+- Restore: one-off rclone Job using the same `penpot-rclone` secret — see [`docs/runbooks/restore-penpot.md`](../runbooks/restore-penpot.md).
+
+> Other apps add a prefix under `apps/<app>/assets/` and their own crypt password/salt; they do not get a new bucket. Future clusters get their own `<cluster>-velero-backups` and `<cluster>-app-backups` buckets; observability exports (logs/metrics/traces) will use a separate `<cluster>-observability-backups` bucket later.
 
 ---
 

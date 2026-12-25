@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: penpot-db-dump
+  namespace: development
+  labels:
+    app.kubernetes.io/name: penpot
+    app.kubernetes.io/component: db-backup
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: penpot
+      app.kubernetes.io/component: db-backup
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: penpot
+        app.kubernetes.io/component: db-backup
+      annotations:
+        # Velero runs this pg_dump right before backing up the volume,
+        # so every daily-penpot backup contains a fresh database dump.
+        pre.hook.backup.velero.io/container: db-dump
+        pre.hook.backup.velero.io/command: '["/bin/sh","-c","PGPASSWORD=$DB_PASSWORD pg_dump -h $DB_HOSTNAME -U $DB_USERNAME -d $DB_DATABASE_NAME -f /backup/penpot-db.sql -c -C -O"]'
+        pre.hook.backup.velero.io/timeout: 2m
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: db-dump
+          image: postgres:19-alpine
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: DB_HOSTNAME
+              value: postgresql-19.storage.svc.cluster.local
+          envFrom:
+            - secretRef:
+                name: penpot-db-credentials
+          volumeMounts:
+            - name: db-backup
+              mountPath: /backup
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+      volumes:
+        - name: db-backup
+          persistentVolumeClaim:
+            claimName: penpot-db-backup

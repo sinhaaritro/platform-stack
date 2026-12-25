@@ -30,6 +30,8 @@
 | Mar, Jul, Nov | Notes app (e.g., Obsidian) | Template B | File count, open a vault |
 | Apr, Aug, Dec | SSL Certificates | Template A | Cert validity, TLS handshake |
 
+> **Penpot:** run the dedicated [Penpot restore drill](../runbooks/restore-penpot.md) after initial rollout and at least once per quarter (DB dump + rclone asset restore).
+
 > **Adapt this rotation** as new apps are added. The goal is that every backed-up app is restore-tested at least 3× per year.
 
 ---
@@ -49,15 +51,21 @@ The following PrometheusRules should be deployed to detect backup failures proac
 | `VeleroBackupStale` | `time() - velero_backup_last_successful_timestamp > 93600` | 🔴 Critical | No successful backup in 26 hours (24h schedule + 2h grace) |
 | `VeleroBSLUnavailable` | `velero_backup_storage_location_available == 0` | 🔴 Critical | A BSL is unreachable (S3 creds expired, network issue) |
 | `VeleroRestoreFailed` | `increase(velero_restore_failure_total[1h]) > 0` | 🟠 Warning | A restore operation failed |
+| `PenpotAssetsBackupFailed` | `increase(kube_job_status_failed{namespace="development", job_name=~"penpot-assets-backup-.*"}[24h]) > 0` | 🔴 Critical | The rclone asset backup Job failed |
+| `PenpotAssetsBackupStale` | `time() - kube_cronjob_status_last_successful_time{namespace="development", cronjob="penpot-assets-backup"} > 93600` | 🔴 Critical | No successful Penpot asset backup in 26 hours |
+| `PenpotAssetsBackupSuspended` | `kube_cronjob_spec_suspend{namespace="development", cronjob="penpot-assets-backup"} == 1` | 🟠 Warning | Penpot asset CronJob is suspended (e.g. forgotten after restore) |
 
 ### PrometheusRule Manifest
 
+The deployed rule manifest is [`kubernetes/clusters/hyperion/velero/components/alerts/prometheus-rules.yaml`](../../kubernetes/clusters/hyperion/velero/components/alerts/prometheus-rules.yaml) (Velero + Penpot rclone CronJob alerts).
+
+> **Hyperion note:** These are `PrometheusRule` CRs for Prometheus Operator. Hyperion currently scrapes with Alloy and remote-writes to Mimir; the Mimir ruler must ingest/evaluate these rules (or Prometheus Operator be deployed) before they fire. The Mimir ruler currently logs an S3 signature error when syncing its rule bucket; resolve that to activate rule evaluation.
+
 ```yaml
-# Deploy to: kubernetes/apps/infrastructure/velero/components/metrics/
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
-  name: velero-alerts
+  name: backup-alerts
   namespace: backup
   labels:
     app.kubernetes.io/name: velero
@@ -110,6 +118,35 @@ spec:
           annotations:
             summary: "Velero restore failed"
             description: "A Velero restore operation has failed in the last hour."
+
+    - name: penpot-backup.rules
+      rules:
+        - alert: PenpotAssetsBackupFailed
+          expr: increase(kube_job_status_failed{namespace="development", job_name=~"penpot-assets-backup-.*"}[24h]) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Penpot asset backup failed"
+            description: "The Penpot rclone asset backup Job failed in the last 24 hours."
+
+        - alert: PenpotAssetsBackupStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="development", cronjob="penpot-assets-backup"} > 93600
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Penpot asset backup is stale"
+            description: "No successful Penpot asset backup for over 26 hours."
+
+        - alert: PenpotAssetsBackupSuspended
+          expr: kube_cronjob_spec_suspend{namespace="development", cronjob="penpot-assets-backup"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Penpot asset backup is suspended"
+            description: "The Penpot asset backup CronJob is suspended and will not run until re-enabled."
 ```
 
 ---

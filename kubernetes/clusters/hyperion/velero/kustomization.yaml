@@ -13,3 +13,5 @@ components:
   - ./components/schedules/ssl-cert
   - ./components/schedules/obsidian
   - ./components/schedules/authentik
+  - ./components/schedules/penpot
+  - ./components/alerts

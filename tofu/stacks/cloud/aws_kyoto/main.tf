@@ -40,6 +40,18 @@ resource "aws_s3_bucket_public_access_block" "public_access" {
   restrict_public_buckets = try(each.value.block_public_access, true)
 }
 
+# Explicit SSE-S3 defense-in-depth for all managed buckets (including
+# client-side encrypted backup payloads).
+resource "aws_s3_bucket_server_side_encryption_configuration" "sse" {
+  for_each = local.s3_buckets
+  bucket   = aws_s3_bucket.buckets[each.key].id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "lifecycles" {
   for_each = {
     for k, v in local.s3_buckets : k => v if try(v.noncurrent_version_expiration_days, 0) > 0

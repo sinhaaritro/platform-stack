@@ -25,6 +25,15 @@ resources = {
       block_public_access                = true
       noncurrent_version_expiration_days = 14
     }
+    # Per-cluster object/asset backups for in-cluster apps (rclone crypt).
+    # Apps get prefixes: apps/<app>/assets/...
+    "app-backups" = {
+      bucket_name                        = "hyperion-app-backups"
+      versioning                         = true
+      force_destroy                      = false
+      block_public_access                = true
+      noncurrent_version_expiration_days = 30
+    }
   }
 
   # --- Managed IAM Groups ---
@@ -81,6 +90,8 @@ resources = {
             Resource = [
               "arn:aws:s3:::hyperion-velero-backups",
               "arn:aws:s3:::hyperion-velero-backups/*",
+              "arn:aws:s3:::hyperion-app-backups",
+              "arn:aws:s3:::hyperion-app-backups/*",
               "arn:aws:s3:::atlas-homelab",
               "arn:aws:s3:::atlas-homelab/*"
             ]

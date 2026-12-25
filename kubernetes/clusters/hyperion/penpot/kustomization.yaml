@@ -8,6 +8,8 @@ resources:
 components:
   - ../../../apps/services/penpot/components/init-db
   - ../../../apps/services/penpot/components/secrets
+  - ../../../apps/services/penpot/components/backup-db
+  - ../../../apps/services/penpot/components/backup-assets
   - ./components/config
   - ./components/secrets
   - ./components/ingress

@@ -1,0 +1,16 @@
+apiVersion: velero.io/v1
+kind: Restore
+metadata:
+  name: penpot-restore
+  namespace: backup
+spec:
+  backupName: BACKUP_NAME # <-- REPLACE with actual backup name (e.g., daily-penpot-20261225010000)
+  includedNamespaces:
+    - development
+  namespaceMapping:
+    development: restore
+  labelSelector:
+    matchLabels:
+      app.kubernetes.io/name: penpot
+  existingResourcePolicy: none
+  restorePVs: true
