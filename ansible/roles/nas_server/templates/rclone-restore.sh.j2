@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Offsite restore: thaw GLACIER/DEEP_ARCHIVE -> wait -> copy -> verify.
+#
+# The crypt remote (vault:) does NOT expose S3 backend commands, so the thaw
+# must be requested on the underlying aws: remote by its real (encrypted) keys.
+# Restoring the whole bucket is deliberate: with directory_name_encryption the
+# plaintext app prefix cannot be mapped to an S3 prefix, and the bucket only
+# holds this homelab's own backups.
+#
+# Usage:
+#   nas-server-rclone-restore.sh <job> <dest-dir> [priority]
+#
+#   job       one of storage.backup.rclone.jobs (e.g. immich)
+#   dest-dir  empty directory to restore into
+#   priority  Bulk (default, ~48h) | Standard (~12h)
+#
+# If the objects are already thawed (e.g. resuming a crashed run), set
+# SKIP_THAW=1 to go straight to copy + verify:
+#   SKIP_THAW=1 nas-server-rclone-restore.sh immich /path/to/dest
+set -euo pipefail
+
+JOB="${1:?usage: $0 <job> <dest-dir> [priority]}"
+DEST="${2:?usage: $0 <job> <dest-dir> [priority]}"
+PRIORITY="${3:-Bulk}"
+RCLONE="${RCLONE_BIN:-/usr/local/bin/rclone}"
+CONF="/root/.config/rclone/rclone.conf"
+REMOTE="{{ storage.backup.rclone.remote | default('vault') }}"
+BUCKET="aws:{{ aws_homelab_bucket }}"
+LOGDIR="/var/log/rclone"
+mkdir -p "$LOGDIR" "$DEST"
+
+case "$JOB" in
+{% for j in storage.backup.rclone.jobs | default([]) %}
+  {{ j.name }}) TARGET="{{ j.target }}" ;;
+{% endfor %}
+  *) echo "unknown job: $JOB" >&2; exit 2;;
+esac
+
+LOG="$LOGDIR/$JOB-restore-$(date +%Y%m%d-%H%M%S).log"
+log() { echo "$(date -Is) $*" | tee -a "$LOG"; }
+
+# rclone restore-status reports IsRestoreInProgress; older/alternate output
+# uses the raw S3 header form ongoing-request="true". Match either.
+thaw_in_progress() {
+  grep -qE '"IsRestoreInProgress"[[:space:]]*:[[:space:]]*true|ongoing-request=.*true' <<<"$1"
+}
+
+request_thaw() {
+  log "requesting thaw for $BUCKET (priority=$PRIORITY)"
+  local out
+  out="$("$RCLONE" backend restore "$BUCKET" -o priority="$PRIORITY" -o lifetime=14 \
+          --config "$CONF" 2>&1 || true)"
+  printf '%s\n' "$out" >>"$LOG"
+  # Fail fast on a permissions/credentials problem instead of silently waiting.
+  if printf '%s' "$out" | grep -qiE 'AccessDenied|InvalidAccessKeyId|SignatureDoesNotMatch|NoSuchBucket'; then
+    log "ERROR: thaw request was rejected — check s3:RestoreObject and credentials"
+    exit 3
+  fi
+}
+
+log "restore job=$JOB source=$REMOTE:$TARGET dest=$DEST priority=$PRIORITY"
+
+# Preflight space check.
+#
+# - Restoring into the LIVE dataset is an in-place merge: rclone compares and
+#   overwrites files, writing each changed file to a temp name first. It does
+#   NOT need 2x the dataset, only a few GiB of temp headroom. This is the
+#   correct mode for a real restore (3 TB data on a 4 TB drive works).
+# - Restoring into an EMPTY directory is a full copy and needs ~1x the dataset.
+# - Restoring into a populated STAGING directory needs ~2x (old + new); that is
+#   only for side-by-side comparison and will not fit on a nearly-full pool.
+REMOTE_BYTES="$("$RCLONE" size "$REMOTE:$TARGET" --json --config "$CONF" 2>/dev/null \
+  | sed -n 's/.*"bytes":[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+if [ -n "$REMOTE_BYTES" ]; then
+  AVAIL_BYTES="$(df -B1 --output=avail "$DEST" | tail -1 | tr -d ' ')"
+  EXISTING="$(find "$DEST" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
+  if [ "$EXISTING" -gt 0 ]; then
+    NEED_BYTES=$(( 5 * 1024 * 1024 * 1024 ))   # 5 GiB temp headroom
+    log "space check (in-place merge): remote=$REMOTE_BYTES, free=$AVAIL_BYTES, need_temp=$NEED_BYTES"
+  else
+    NEED_BYTES=$(( REMOTE_BYTES + REMOTE_BYTES / 10 ))   # 10% headroom
+    log "space check (full copy): remote=$REMOTE_BYTES, free=$AVAIL_BYTES, need=$NEED_BYTES"
+  fi
+  if [ "$AVAIL_BYTES" -lt "$NEED_BYTES" ]; then
+    log "ERROR: not enough free space at $DEST — restore into the live dataset for in-place merge, or free space / attach another disk"
+    exit 7
+  fi
+fi
+
+if [ "${SKIP_THAW:-0}" = "1" ]; then
+  log "SKIP_THAW=1 — assuming objects are already thawed; skipping request/wait"
+else
+  request_thaw
+
+  # Wait. Sleep BEFORE the first status check: restore-status can legitimately be
+  # empty for a short while after the request, and empty must not be mistaken for
+  # "thaw complete" — copying then fails with InvalidObjectState.
+  log "waiting for thaw (Bulk can take up to ~48h)"
+  READY=0
+  for i in $(seq 1 384); do   # 384 x 15 min = 96h ceiling
+    sleep 900
+    STATUS="$("$RCLONE" backend restore-status "$BUCKET" --config "$CONF" 2>&1 || true)"
+    if ! thaw_in_progress "$STATUS"; then
+      log "thaw complete (or nothing needed thawing)"
+      READY=1
+      break
+    fi
+    log "still thawing ($i/384)"
+  done
+  if [ "$READY" -ne 1 ]; then
+    log "ERROR: thaw still ongoing after 96h; aborting"
+    exit 4
+  fi
+fi
+
+# Copy down; rclone decrypts on the fly via the vault: crypt remote. Retry:
+# a partially-finished thaw can still surface InvalidObjectState.
+COPY_OK=0
+for attempt in $(seq 1 6); do
+  log "copy attempt $attempt: $REMOTE:$TARGET -> $DEST"
+  # .kopiaignore is a Velero/Kopia marker, not Immich data. It may have a
+  # shorter thaw lifetime (e.g. after a one-object test), and waiting for a
+  # new 12-48h thaw just for a 32-byte file would block a real restore.
+  if "$RCLONE" copy "$REMOTE:$TARGET" "$DEST" --config "$CONF" \
+       --exclude "/.kopiaignore" \
+       --transfers 4 --checkers 8 >>"$LOG" 2>&1; then
+    COPY_OK=1
+    break
+  fi
+  log "copy attempt $attempt failed; re-requesting thaw and waiting 15m"
+  request_thaw
+  sleep 900
+done
+if [ "$COPY_OK" -ne 1 ]; then
+  log "ERROR: copy failed after 6 attempts — see $LOG"
+  exit 5
+fi
+
+# Verify against the plaintext SHA-256 manifest when one exists. The manifest
+# can contain excluded folders (thumbs/, encoded-video/); only check entries
+# that were actually restored.
+MANIFEST="$LOGDIR/$JOB.sha256"
+if [ -s "$MANIFEST" ]; then
+  log "verifying restored files against $MANIFEST"
+  ( cd "$DEST" && while read -r sum path; do
+      [ -f "$path" ] || continue
+      printf '%s  %s\n' "$sum" "$path"
+    done < "$MANIFEST" | sha256sum -c - >>"$LOG" 2>&1 ) || {
+      log "ERROR: manifest verification failed — see $LOG"
+      exit 6
+    }
+  log "manifest verification OK"
+else
+  log "WARN: no manifest at $MANIFEST; skipped hash verification"
+fi
+
+log "restore complete: $DEST"

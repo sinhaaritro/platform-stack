@@ -31,6 +31,11 @@ nas_server_scrub_schedule_enabled: false
 nas_server_smart_monitoring: true
 nas_server_offsite_rclone_enabled: false
 
+# Pinned rclone release. v1.69+ is required for `rclone backend restore-status`,
+# which the Deep Archive restore script uses to poll a thaw. Debian's packaged
+# rclone (1.60) can issue `backend restore` on the aws: remote but cannot poll.
+nas_server_rclone_version: "v1.76.0"
+
 # --- Offsite rclone secrets (REQUIRED when `storage.backup.rclone.enabled`) ---
 # Provided via schema.secret.tfvars -> bridged into the inventory.
 nas_server_rclone_crypt_password: ""

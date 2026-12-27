@@ -4,7 +4,9 @@
 set -euo pipefail
 
 JOB="${1:?usage: nas-server-rclone-backup.sh <job>}"
-RCLONE="/usr/bin/rclone"
+# /usr/local/bin holds the pinned release installed by nas_server (>= v1.69);
+# apt's /usr/bin/rclone may be older and lacks `backend restore-status`.
+RCLONE="${RCLONE_BIN:-/usr/local/bin/rclone}"
 CONF="/root/.config/rclone/rclone.conf"
 REMOTE="{{ storage.backup.rclone.remote | default('vault') }}"
 HEALTHCHECKS="{{ storage.backup.rclone.healthchecks_url | default('') }}"
@@ -46,7 +48,10 @@ else
 fi
 
 # 3. SHA-256 manifest: keep it locally and upload it for true verification.
-"$RCLONE" hashsum sha256 "$SRC" | sort > "$LOGDIR/$JOB.sha256"
+#    Apply the same excludes as the transfer, otherwise the manifest lists
+#    files that were never uploaded (e.g. Immich thumbs/) and restore
+#    verification reports phantom missing files.
+"$RCLONE" hashsum sha256 "$SRC" "${EXCLUDES[@]}" | sort > "$LOGDIR/$JOB.sha256"
 "$RCLONE" copyto "$LOGDIR/$JOB.sha256" "${REMOTE}:manifests/$JOB.sha256" --config "$CONF" --log-file "$LOG" || true
 
 # 4. healthchecks.io ping (optional).

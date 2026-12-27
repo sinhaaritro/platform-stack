@@ -123,12 +123,41 @@
           rclone is enabled but nas_server_rclone_crypt_password is empty.
           Provide it (and optionally _salt) via the vault-encrypted inventory.
 
-    - name: Ensure rclone is installed
+    - name: Map Debian architecture to the rclone release name
+      ansible.builtin.set_fact:
+        nas_server_rclone_arch: >-
+          {{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_architecture, ansible_architecture) }}
+
+    - name: Ensure unzip is installed (needed to unpack rclone)
       ansible.builtin.apt:
-        name: rclone
+        name: unzip
         state: present
         update_cache: true
         cache_valid_time: 3600
+
+    - name: Download the pinned rclone release
+      ansible.builtin.get_url:
+        url: "https://downloads.rclone.org/{{ nas_server_rclone_version }}/rclone-{{ nas_server_rclone_version }}-linux-{{ nas_server_rclone_arch }}.zip"
+        dest: "/tmp/rclone-{{ nas_server_rclone_version }}-linux-{{ nas_server_rclone_arch }}.zip"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Unpack the rclone release
+      ansible.builtin.unarchive:
+        src: "/tmp/rclone-{{ nas_server_rclone_version }}-linux-{{ nas_server_rclone_arch }}.zip"
+        dest: /tmp
+        remote_src: true
+        creates: "/tmp/rclone-{{ nas_server_rclone_version }}-linux-{{ nas_server_rclone_arch }}/rclone"
+
+    - name: Install rclone to /usr/local/bin (takes precedence over apt's /usr/bin)
+      ansible.builtin.copy:
+        src: "/tmp/rclone-{{ nas_server_rclone_version }}-linux-{{ nas_server_rclone_arch }}/rclone"
+        dest: /usr/local/bin/rclone
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
 
     - name: Ensure the rclone config directory exists
       ansible.builtin.file:
@@ -164,6 +193,14 @@
       ansible.builtin.template:
         src: rclone-job.sh.j2
         dest: /usr/local/sbin/nas-server-rclone-backup.sh
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the offsite restore (thaw -> wait -> copy -> verify) script
+      ansible.builtin.template:
+        src: rclone-restore.sh.j2
+        dest: /usr/local/sbin/nas-server-rclone-restore.sh
         owner: root
         group: root
         mode: "0755"

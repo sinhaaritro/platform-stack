@@ -23,7 +23,7 @@ resources = {
       versioning                         = true
       force_destroy                      = false
       block_public_access                = true
-      noncurrent_version_expiration_days = 14
+      noncurrent_version_expiration_days = 180
     }
     # Per-cluster object/asset backups for in-cluster apps (rclone crypt).
     # Apps get prefixes: apps/<app>/assets/...
