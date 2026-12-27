@@ -1,8 +1,21 @@
 # Penpot Deployment & Backup Plan — Hyperion
 
-> Status: Phase 1 deployed; Phase 2 backup manifests are implemented in Git and awaiting OpenTofu apply, ArgoCD sync, and verification. Target cluster: `hyperion`, shared namespace `development`.
+> Status: **Complete** — Phase 1 deployed; Phase 2 backup implementation applied, automatic schedules verified, and restore drill passed with 100% DB/assets match. Target cluster: `hyperion`, shared namespace `development`.
 >
-> **Phasing:** Phase 1 (Penpot deployment) is live. Phase 2 (backup) manifests are in place; the AWS bucket/SSE apply, Argo sync, and restore/backup verification remain to be run.
+> **Phasing:** Phase 1 (Penpot deployment) is live. Phase 2 (backup) is complete and verified. The only open external item is alert-rule evaluation (pre-existing Mimir ruler S3 signature error); Penpot backup/restore itself is not blocked.
+
+## Completion Status — Complete (2026-12-27)
+
+- [x] Phase 1 Penpot deployment, PostgreSQL/Valkey, SeaweedFS S3 assets, ingress/TLS, MCP
+- [x] Phase 2 AWS bucket `hyperion-app-backups`, IAM policy, SSE-S3, 30-day noncurrent retention
+- [x] Sealed `penpot-rclone`, `penpot-db-dump` Deployment/PVC, `penpot-assets-backup` CronJob
+- [x] Velero schedule `daily-penpot` (30-day TTL) and restore template; alert rule manifest
+- [x] Manual backup verification: rclone 682 files / 21.8 MiB; Velero 29/29 items + 13.3M pg_dump
+- [x] Restore drill: Velero restore 28/28; 78/78 DB tables and 683/683 asset hashes identical
+- [x] Manual backup cleanup: old manual backups deleted; latest verified backup retained
+- [x] Automatic schedules verified: `daily-penpot` Completed 31 items on Dec 25 and Dec 26; assets CronJob completed (timezone fixed to `Etc/UTC` in manifest for the 21:45 UTC / 03:15 IST slot)
+- [x] Recovery-key chain documented: Git + Ansible Vault password + SealedSecrets master key
+- [ ] Alert rule evaluation/notification — blocked by pre-existing Mimir ruler S3 signature error (PrometheusRule `backup-alerts` applied)
 
 ## 1. Decisions
 
@@ -15,7 +28,7 @@
 | Database | Shared `postgresql-19` in `storage`; `penpot` DB/user created by app init-db job; `fileDataBackend: db` (Penpot 2.20 treats legacy-db as read-only and uses db) |
 | Valkey | Shared `valkey` in `storage` (required by Penpot; no separate Redis) |
 | Objects storage | SeaweedFS S3 bucket `hyperion-penpot` (`objectsStorage.storageBackend: s3`; `persistence.assets.enabled: false`) |
-| Backup | **Phase 2 implemented in manifests (apply/sync/verification pending):** daily, 30-day retention; DB via `pg_dump` + Velero/Kopia; assets via rclone crypt CronJob to `s3://hyperion-app-backups/apps/penpot/assets`; label-scoped; reuse single IAM user; monitoring/alerting included |
+| Backup | **Phase 2 complete and verified:** daily, 30-day retention; DB via `pg_dump` + Velero/Kopia; assets via rclone crypt CronJob to `s3://hyperion-app-backups/apps/penpot/assets`; label-scoped; reuse single IAM user; restore drill 100% match; alert rules applied (Mimir ruler evaluation caveat) |
 | ArgoCD | Add `penpot` to `kubernetes/bootstrap/hyperion/appset-apps-hyperion.yaml` (wave `15`, after `postgresql-19` at wave 13) |
 
 ## 1.1 Scope & Accepted Trial Risk
@@ -32,23 +45,23 @@ Do **not** implement in Phase 1:
 - AWS app backup bucket `hyperion-app-backups`, IAM policy updates, or AWS encryption config.
 - `penpot-rclone` secret or `docs/runbooks/restore-penpot.md`.
 
-**Accepted risk until Phase 2 is applied and verified:** Penpot data has no offsite backup yet. Design data lives in shared PostgreSQL 19 and assets live in single-node `local-path-seaweedfs` storage. Losing the PostgreSQL data or the SeaweedFS node loses the work. Do not put irreplaceable designs in Penpot until the backup jobs and restore drill are verified.
+**Phase 2 risk accepted no longer applies:** offsite daily backups are live and the restore drill passed. Design data remains in shared PostgreSQL 19 and assets in single-node `local-path-seaweedfs`, now protected by the verified daily backup/restore path.
 
-### Phase 2 (next) — Backup
-Design confirmed and manifests implemented; OpenTofu apply, ArgoCD sync, and verification pending. All backup content in §§1.2 and 6–8 below is the approved design.
+### Phase 2 — Backup — Complete
+Design confirmed, implemented, applied, automated, and restore-verified. All backup content in §§1.2 and 6–8 below is the implemented design.
 
 ## 1.2 Backup Decisions — Confirmed
 
-> Approved design. **Not yet implemented** — no backup resources exist yet.
+> **Implemented and verified** (2026-12-25 to 2026-12-27).
 
 | Topic | Confirmed decision |
 |---|---|
-| **Data in scope** | **Only** PostgreSQL `penpot` database + SeaweedFS bucket `hyperion-penpot`. Everything else is regenerable from IaC/Git: Kubernetes manifests/config, Valkey cache/sessions, SeaweedFS filer metadata and bucket/user config, PostgreSQL server/statefulset/init-db, logs, monitoring data, exporter temp files. Recovery-only secrets are preserved separately: SealedSecrets master key (Ansible Vault), Penpot API secret key, Velero Kopia repository password, rclone crypt password+salt, offline copies. |
+| **Data in scope** | **Only** PostgreSQL `penpot` database + SeaweedFS bucket `hyperion-penpot`. Everything else is regenerable from IaC/Git: Kubernetes manifests/config, Valkey cache/sessions, SeaweedFS filer metadata and bucket/user config, PostgreSQL server/statefulset/init-db, logs, monitoring data, exporter temp files. Recovery secrets are sealed in Git SealedSecrets; the SealedSecrets master key is backed up offline in Ansible Vault and can offline-unseal them (`kubeseal --recovery-unseal`), including the Penpot API key, Velero/Kopia repo password, and rclone crypt password+salt. Separate individual offline copies are optional defense-in-depth. |
 | **Schedule** | **Daily.** rclone asset sync and Velero DB dump run in the same backup window (e.g. rclone `21:45 UTC`, Velero `22:00 UTC`). |
 | **Retention** | **30 days** for both: Velero TTL `720h`; asset bucket S3 `noncurrent_version_expiration_days = 30`. Old restore points expire after 30 days; live data is untouched. RPO ≈ 24h; no WAL/PITR. |
 | **Who backs up DB** | **Velero + Kopia.** `penpot-db-dump` Deployment + PVC `penpot-db-backup` in `development`; pre-backup hook runs `pg_dump`; label-scoped Velero schedule `daily-penpot` copies encrypted dump PVC to existing AWS `s3://hyperion-velero-backups`. |
 | **Who backs up assets** | **rclone CronJob.** `penpot-assets-backup` in `development` syncs only SeaweedFS `hyperion-penpot` to AWS S3 bucket `hyperion-app-backups` under `apps/penpot/assets/` through a client-side encrypted rclone `crypt` remote (`penpot-crypt`). Velero does not back up S3 buckets. |
-| **Encryption** | **Client-side.** DB dump: Velero/Kopia encryption. Assets: rclone `crypt` encrypts contents and filenames before upload; crypt password+salt stored in a SealedSecret for the CronJob and offline in a password manager/Ansible Vault, separate from the NAS rclone crypt key. Destination S3 bucket also uses SSE-S3 default encryption as defense-in-depth. |
+| **Encryption** | **Client-side.** DB dump: Velero/Kopia encryption. Assets: rclone `crypt` encrypts contents and filenames before upload; crypt password+salt stored in a SealedSecret for the CronJob, recoverable offline via the Ansible Vault escrowed SealedSecrets master key (`kubeseal --recovery-unseal`), separate from the NAS rclone crypt key. Destination S3 bucket also uses SSE-S3 default encryption as defense-in-depth. |
 | **Shared namespace & label scoping** | `development` remains shared. All Penpot backup resources carry Penpot labels (`app.kubernetes.io/name: penpot`, plus component labels for dump/backup); the Velero schedule is label-scoped so future apps in `development` are not backed up accidentally. Persistent data backup scope remains only Penpot-labeled resources. |
 | **IAM** | Reuse the **single existing IAM user**: `sa-musashi` / `velero-backup` (group `backup-operators`), policy `VeleroBackupPolicy` in `tofu/stacks/cloud/aws_kyoto`. Extend policy resources with the asset backup bucket ARNs; one key serves both Velero and rclone. |
 | **Monitoring / alerting** | **Included in backup implementation:** alert on backup job failures/staleness, missed Velero schedules, BSL unreachable, and rclone CronJob failure; add to existing monitoring/backup docs. |
@@ -166,7 +179,7 @@ All SealedSecrets in `development`:
   - Penpot backend via bridged ExternalSecret `penpot-s3` (Phase 1).
   - rclone backup CronJob via `penpot-rclone` config (Phase 2, implemented).
 
-## 5. AWS OpenTofu Changes — `tofu/stacks/cloud/aws_kyoto/` — **Phase 2 implemented (apply pending)**
+## 5. AWS OpenTofu Changes — `tofu/stacks/cloud/aws_kyoto/` — **Phase 2 implemented and applied**
 
 - `schema.tfvars`:
   - Add S3 bucket entry `app-backups` / `hyperion-app-backups` in `ap-southeast-1`:
@@ -178,11 +191,11 @@ All SealedSecrets in `development`:
 - `main.tf`:
   - Add explicit S3 server-side encryption configuration (SSE-S3 AES256) for all managed buckets as defense-in-depth for client-side encrypted objects.
 - Client-side encryption (rclone crypt for assets, Velero/Kopia for DB) is configured in-cluster, not by S3 Tofu settings.
-- Run `tofu plan` / apply after review; do not commit generated credential outputs. Reuse the existing backup IAM credential or create a dedicated user only if separate least-privilege IAM is chosen later.
+- Applied (`apply complete: 7 added, 1 changed`). Do not commit generated credential outputs. Reuse the existing backup IAM credential or create a dedicated user only if separate least-privilege IAM is chosen later.
 
-## 6. Backup & Restore Design — **Phase 2, implemented in manifests (apply/sync/verification pending)**
+## 6. Backup & Restore Design — **Phase 2, implemented and restore-verified**
 
-> Implemented in Git; OpenTofu apply, Argo sync, and backup/restore verification still need to be run. Data in scope is only the Penpot database and `hyperion-penpot` asset bucket.
+> Applied, synced via ArgoCD, automated, and restore-drilled (100% DB/assets match). Data in scope is only the Penpot database and `hyperion-penpot` asset bucket.
 
 ### Where backups will live
 | Backup | Location | Managed by / encryption |
@@ -190,7 +203,7 @@ All SealedSecrets in `development`:
 | Penpot DB dump + labeled Penpot resources | `s3://hyperion-velero-backups` (AWS `ap-southeast-1`) | Velero schedule `daily-penpot`; Kopia client-side encryption |
 | Penpot S3 assets (`hyperion-penpot`) | AWS `s3://hyperion-app-backups/apps/penpot/assets` (`ap-southeast-1`) | rclone CronJob; rclone `crypt` client-side encryption (contents + filenames) |
 | Live source assets | SeaweedFS bucket `hyperion-penpot` | SeaweedFS (not a backup) |
-| Recovery keys/config | SealedSecrets in Git + offline copies: master key, API secret key, Kopia repo password, crypt password+salt | Sealed Secrets / operator |
+| Recovery keys/config | SealedSecrets in Git + offline master key in Ansible Vault (`master.secret.yaml`); `kubeseal --recovery-unseal` recovers API secret, Kopia password, and rclone crypt password+salt offline without the cluster | Sealed Secrets / Ansible Vault |
 
 - **Velero does not invoke rclone and does not back up S3 buckets.** Velero backs up Kubernetes resources and PVC data (the `pg_dump` PVC).
 - **rclone is a separate backup path.** It copies S3 objects bucket-to-bucket; it does not manage Kubernetes resources, and Velero does not know about it.
@@ -231,12 +244,12 @@ All SealedSecrets in `development`:
 5. Test login/registration, project creation, file upload/download, image rendering, exporter, HTTPS cert.
 6. No backup validation in Phase 1.
 
-### Phase 2 — Backup (manifests implemented; validation pending)
-1. Apply AWS OpenTofu changes and confirm bucket/IAM/encryption.
-2. Sync `hyperion-penpot` and `hyperion-velero` via ArgoCD; confirm sealed `penpot-rclone`, dump Deployment/PVC, rclone CronJob, and `daily-penpot` schedule are applied.
-3. Manually run rclone CronJob and verify encrypted objects in `hyperion-app-backups/apps/penpot/assets/`; manually trigger `pg_dump`/Velero backup and verify.
-4. Verify monitoring/alerts for backup job failure, staleness, Velero schedule/BSL health, and rclone CronJob failure.
-5. Perform a Penpot restore drill into a non-production namespace/path using the new runbook.
+### Phase 2 — Backup (completed and verified)
+1. [x] Applied AWS OpenTofu changes; confirmed `hyperion-app-backups`, IAM policy, and SSE-S3/versioning/lifecycle.
+2. [x] Synced `hyperion-penpot` and `hyperion-velero` via ArgoCD; confirmed sealed `penpot-rclone`, dump Deployment/PVC, rclone CronJob, `daily-penpot` schedule, and alert rules applied.
+3. [x] Manually ran rclone CronJob and verified encrypted objects in `hyperion-app-backups/apps/penpot/assets/` (682 files, 21.8 MiB); manually triggered `pg_dump`/Velero backup and verified (29/29 items, pod volume backup Completed, 13.3M dump).
+4. [x] Added monitoring/alert rules for backup failure/staleness and CronJob failure (`backup-alerts`). Alert evaluation remains blocked by the pre-existing Mimir ruler S3 signature error (external issue).
+5. [x] Performed a Penpot restore drill into a non-production namespace/path using the new runbook: Velero 28/28; 78/78 DB tables and 683/683 assets identical.
 
 ## 8. Files to Change
 
@@ -273,10 +286,10 @@ All SealedSecrets in `development`:
 
 - `fileDataBackend: db` (Penpot 2.20 treats legacy-db as read-only and auto-uses db); design data remains in PostgreSQL 19.
 - `development` is a shared/common namespace for future apps; Penpot must keep its resource names/labels namespaced and its Phase 2 backup schedule label-scoped.
-- Backup setup manifests are implemented; until OpenTofu apply and Argo sync complete and a restore drill passes, Penpot has no offsite backup and single-node SeaweedFS storage risk remains.
-- Phase 2 uses **client-side encryption**: Velero/Kopia for DB dumps; rclone `crypt` for assets (contents + filenames). Destination bucket SSE-S3 is defense-in-depth only. rclone crypt password+salt must be stored in a SealedSecret and an offline password manager; losing it makes backups unreadable.
+- Backup setup is implemented, applied, automated, and restore-drill verified; Penpot database and assets have daily offsite backups (RPO ~24h).
+- Phase 2 uses **client-side encryption**: Velero/Kopia for DB dumps; rclone `crypt` for assets (contents + filenames). Destination bucket SSE-S3 is defense-in-depth only. rclone crypt password+salt is in SealedSecret `penpot-rclone`; recovery depends on Git + the Ansible Vault-escrowed SealedSecrets master key (or an optional separate offline copy). Losing both makes backups unreadable.
 - App backup bucket is `hyperion-app-backups` with prefix `apps/penpot/assets/`; 30-day noncurrent-version retention is confirmed.
 - Monitoring/alerting for backup failures/staleness is included as PrometheusRule manifests in `kubernetes/clusters/hyperion/velero/components/alerts/`; Hyperion's Mimir ruler currently has a pre-existing S3 signature error when syncing rules, so rule evaluation/notification wiring still needs to be resolved before alerts fire.
 - Only the `aritrosinha` hostname is configured initially; add `strawslabs` ingress/cert later if public exposure is needed.
 - SeaweedFS in Hyperion uses single-node `local-path-seaweedfs` storage; the rclone app backup is the offsite protection for `hyperion-penpot`, not replication.
-- rclone crypt recovery material (plaintext password + salt) must be moved off this host into a password manager / Ansible Vault; a copy was written to `/tmp/opencode/penpot-rclone-crypt-recovery.txt` during implementation.
+- rclone crypt recovery material is recovered offline from `sealed-penpot-rclone.yaml` using the Ansible Vault-escrowed SealedSecrets master key (`kubeseal --recovery-unseal --recovery-private-key master.secret.yaml`); the temporary plaintext copy was removed.

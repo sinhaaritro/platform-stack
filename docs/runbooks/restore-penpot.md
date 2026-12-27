@@ -11,7 +11,7 @@ Penpot has two independent backup halves and both must be restored from the same
 
 > **Consistency:** both halves run daily (assets 21:45 UTC, Velero 22:00 UTC) but are not atomic. Restore both from the same backup window and expect a few orphan/missing asset references; Penpot's garbage collector cleans orphans.
 
-> **Recovery key:** asset restore requires the `rclone.conf` crypt password/salt. It is in sealed secret `penpot-rclone` and must have an offline copy (password manager / Ansible Vault). Losing it makes the asset backup unreadable.
+> **Recovery key:** asset restore requires the `rclone.conf` crypt password/salt. It is in sealed secret `penpot-rclone`; you can recover it offline with the Ansible Vault-escrowed SealedSecrets master key (`kubeseal --recovery-unseal --recovery-private-key master.secret.yaml`), or keep an optional separate offline copy. Losing both the SealedSecret path and master key makes the asset backup unreadable.
 
 ---
 

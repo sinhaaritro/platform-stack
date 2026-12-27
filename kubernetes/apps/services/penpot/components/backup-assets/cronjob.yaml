@@ -8,7 +8,10 @@ metadata:
     app.kubernetes.io/component: assets-backup
 spec:
   # Runs before the daily 22:00 UTC Velero schedule in the same backup window.
+  # timeZone is explicit because the CronJob controller currently uses the
+  # cluster node's local timezone (IST), not UTC, when unset.
   schedule: "45 21 * * *" # 03:15 AM IST
+  timeZone: "Etc/UTC"
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
