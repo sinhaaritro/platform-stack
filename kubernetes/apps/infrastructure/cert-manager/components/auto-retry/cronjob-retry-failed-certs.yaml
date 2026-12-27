@@ -5,6 +5,7 @@ metadata:
   namespace: networking
 spec:
   schedule: "0 */12 * * *"
+  timeZone: "Etc/UTC"
   jobTemplate:
     spec:
       backoffLimit: 1
