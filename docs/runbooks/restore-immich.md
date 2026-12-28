@@ -13,7 +13,7 @@
 | **Dataset** (media + dumps) | `immich` PVC — NFS, RWX, 50Gi, mounted at `/data` | In place on the NAS. Offsite: rclone → Cloud S3. Local ZFS snapshots are currently disabled. |
 | — `upload/`, `library/` | originals + storage-template copies | as above |
 | — `profile/`, `thumbs/`, `encoded-video/` | avatars / thumbnails / transcodes | `profile` yes; `thumbs` + `encoded-video` excluded (regenerable) |
-| — `backups/` | app DB dumps (`immich-db-backup-<timestamp>-v<version>-pg<pg>.sql.gz`, keep 14, daily 02:00) | as above (**must** be included) |
+| — `backups/` | app DB dumps (`immich-db-backup-<timestamp>-v<version>-pg<pg>.sql.gz`, keep 14, daily 02:00 IST / 20:30 UTC) | as above (**must** be included) |
 | **Database** | PostgreSQL 18 on a **Longhorn** PVC (SSD) — *not* on the NAS | via the app dump in `/data/backups` |
 | **K8s manifests / secrets** | Git (ArgoCD) | Git + SealedSecrets |
 
@@ -30,7 +30,7 @@ Two independent halves. The **NAS half does not need Kubernetes** — never let 
 | **A** — app/cluster lost | ✅ | Restore from the Velero `daily-security` backup **if the cluster/Authentik DB was lost**; required for OAuth | Rebuild cluster → **[2] Restore the app + database** |
 | **B** — NAS/HDD lost | ❌ | Intact — the cluster survives; no Authentik restore is needed for OAuth | **[1] Restore the NAS dataset** → rebuild cluster → **[2] Restore the app + database** |
 
-> **RPO**: Scenario A ≈ 1 day (newest local DB dump; no AWS restore). Scenario B = the offsite cadence (monthly until changed).
+> **RPO**: Scenario A ≈ 1 day (newest local DB dump; no AWS restore). Scenario B = daily offsite cadence (after the DB dump).
 
 > **OAuth users:** Authentik's DB is a separate dependency from Immich. In Scenario A, if the whole cluster/Authentik DB was lost, restore Authentik first (`docs/runbooks/restore-authentik.md`). Immich's `user.oauthId` is only valid if Authentik is restored with the same user UUIDs; a fresh Authentik produces different `sub` values and OAuth login will fail. Scenario B leaves Authentik intact.
 
@@ -127,10 +127,10 @@ zcat /data/backups/<dump>.sql.gz | \
 ## Notes & Gotchas
 
 - **Version pinning**: the dump filename embeds the Immich + PG version (`immich-db-backup-<timestamp>-v4.0.0-pg19.0.sql.gz`). Immich does not support downgrades — restore with the same or newer server version. The chart image is pinned in Git, so a rebuilt cluster boots the same version.
-- **DB dump freshness**: daily at 02:00 UTC, keep 14. RPO for the DB = **1 day while the NAS survives**. The offsite copy syncs monthly, so a full NAS/site loss has a DB RPO of up to ~1 month.
+- **DB dump freshness**: daily at 02:00 IST (20:30 UTC), keep 14. RPO for the DB = **1 day while the NAS survives**. The offsite copy syncs daily at 03:00 IST (21:30 UTC), after the DB dump; full NAS/site loss RPO is ~1 day.
 - **Triggering a dump manually**: `POST /api/jobs` with `{"name":"backup-database"}` (admin session/API key). Logs show `Database Backup Starting/Success`.
 - **The DB is not on the NAS**: a rebuilt cluster always starts with an empty Postgres — the dump in `backups/` is the bridge. The NAS ZFS snapshot (B) protects against data corruption/deletion while the HDD survives; it does not contain the DB. **ZFS snapshots are currently disabled** (`snapshots.enabled=false`), so there is no local rollback for accidental media deletion.
-- **Offsite (C) is active on the NAS**: monthly rclone timer (`nas-server-rclone-immich.timer`). A NAS/site loss is recoverable, but only after a Deep Archive thaw (~12–48 h) and with an IAM policy that allows `s3:RestoreObject`.
+- **Offsite (C) is active on the NAS**: daily rclone timer (`nas-server-rclone-immich.timer`, 03:00 IST / 21:30 UTC); new uploads use `GLACIER_IR` for fast retrieval. Older DEEP_ARCHIVE objects still need a thaw (~12–48 h) and an IAM policy that allows `s3:RestoreObject`.
 - **`profile/` is cosmetic** (avatars) and *is* included offsite; `thumbs/` and `encoded-video/` are regenerable — deliberately excluded from the offsite sync.
 - **OAuth dependency**: restore Authentik before Immich after a full rebuild.
 - **OAuth linkage**: the DB dump includes `user.oauthId`. A dump taken after an OAuth login preserves the link; a pre-link dump has `oauthId=""` and the first Authentik login links by email. For the link to remain valid, Authentik must be restored with the same user UUIDs (`sub_mode=hashed_user_id`).

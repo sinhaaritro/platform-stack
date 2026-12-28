@@ -723,7 +723,7 @@ topology = {
             storage_class    = "DEEP_ARCHIVE"
             healthchecks_url = ""
             jobs = [
-              { name = "immich", mode = "sync", source = "/WD4TB/shared/v1/personal/immich", target = "v1/personal/immich", schedule = "daily", max_delete = 100, storage_class = "GLACIER_IR", excludes = ["/thumbs/**", "/encoded-video/**"] },
+              { name = "immich", mode = "sync", source = "/WD4TB/shared/v1/personal/immich", target = "v1/personal/immich", schedule = "*-*-* 21:30:00 UTC", max_delete = 100, storage_class = "GLACIER_IR", excludes = ["/thumbs/**", "/encoded-video/**"] },
               { name = "obsidian", mode = "sync", source = "/WD4TB/shared/v1/personal/obsidian", target = "v1/personal/obsidian", schedule = "weekly", max_delete = 50, storage_class = "GLACIER_IR" },
               # { name = "docs",     mode = "sync", source = "/WD4TB/shared/v1/personal/docs",     target = "v1/personal/docs",     schedule = "weekly",  max_delete = 50, storage_class = "GLACIER_IR" },
               # { name = "projects", mode = "sync", source = "/WD4TB/shared/v1/personal/projects", target = "v1/personal/projects", schedule = "weekly",  max_delete = 50, storage_class = "DEEP_ARCHIVE" },
