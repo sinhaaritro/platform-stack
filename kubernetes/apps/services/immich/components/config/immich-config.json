@@ -1,7 +1,7 @@
 {
   "backup": {
     "database": {
-      "cronExpression": "30 20 * * *",
+      "cronExpression": "0 02 * * *",
       "enabled": true,
       "keepLastAmount": 14
     }
