@@ -126,7 +126,7 @@
     - name: Map Debian architecture to the rclone release name
       ansible.builtin.set_fact:
         nas_server_rclone_arch: >-
-          {{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_architecture, ansible_architecture) }}
+          {{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_facts['architecture'], ansible_facts['architecture']) }}
 
     - name: Ensure unzip is installed (needed to unpack rclone)
       ansible.builtin.apt:
