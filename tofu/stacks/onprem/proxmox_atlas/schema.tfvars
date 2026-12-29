@@ -456,7 +456,7 @@ resources = {
   },
 
   "oceanus" = {
-    enabled         = true
+    enabled         = false
     type            = "vm"
     node_name       = "atlas"
     description     = "NAS NFS client (mounts host export /WD4TB/shared/v1). Ubuntu 26.04."

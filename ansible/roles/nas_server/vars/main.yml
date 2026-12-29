@@ -5,6 +5,14 @@ nas_server_packages:
   - samba
   - acl # setfacl (default ACL on the share root)
 
+# Map the contract's `vdev` names to community.general.zpool vdev types.
+nas_server_pve_vdev_type:
+  single: stripe
+  mirror: mirror
+  raidz1: raidz1
+  raidz2: raidz2
+  raidz3: raidz3
+
 # Map the contract's `vdev` names to TrueNAS pool topology types.
 nas_server_tn_vdev_type:
   single: STRIPE

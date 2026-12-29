@@ -55,32 +55,62 @@ The `vault:` remote (`rclone.conf`) is written to `atlas` by the role in step 1,
 target `/WD4TB/shared/…` is `atlas`'s local pool — so run rclone **on the node** (trigger it
 from here over SSH; there is no point downloading to the control machine first).
 
-Run it **detached** (so closing your SSH window doesn't kill it) and watch progress:
+**Pause the backup timers first.** The NODE phase (`task apply:node`) installs **and enables** the rclone backup timers (`nas-server-rclone-immich.timer`, `nas-server-rclone-obsidian.timer`) plus `nas-server-zfs-snapshot.timer`. A restore can take 12–48 h while old `DEEP_ARCHIVE` objects thaw, so a scheduled `rclone sync` could otherwise run against the empty/partial target, delete remote objects (up to `max_delete`), and overwrite the manifest. Disable them before restoring:
 
 ```bash
 ssh root@192.168.0.2
-tmux new -s restore
-
-# 1. Deep Archive first: request retrieval, then wait 12–48 h
-rclone backend restore vault:v1/personal/immich   -o priority=Bulk -o lifetime=14
-rclone backend restore vault:v1/personal/obsidian -o priority=Bulk -o lifetime=14
-
-# 2. Copy down (decrypts on the fly; `copy` never deletes locally)
-rclone copy vault:v1/personal/obsidian /WD4TB/shared/v1/personal/obsidian --progress --stats 30s
-rclone copy vault:v1/personal/immich   /WD4TB/shared/v1/personal/immich   --progress --stats 30s
-
-# detach with Ctrl-b then d; close the window freely.
-# Reconnect later:  ssh root@192.168.0.2 -t 'tmux attach -t restore'
+systemctl disable --now \
+  nas-server-rclone-immich.timer \
+  nas-server-rclone-obsidian.timer \
+  nas-server-zfs-snapshot.timer
 ```
 
-- **Interrupted?** Just re-run the same command — rclone skips files already present.
-- **Prefer systemd over tmux** (survives even a node reboot):
+Use the NAS restore wrapper (`nas-server-rclone-restore.sh`) — it requests thaw on `aws:atlas-homelab` (required for old DEEP_ARCHIVE objects; new GLACIER_IR objects download immediately), waits for the thaw, copies/decrypts via `vault:`, and verifies the SHA-256 manifest.
+
+The fresh node has **no `tmux`**, so run each restore as a transient systemd unit — it stays in the background after SSH closes:
+
+```bash
+systemd-run --unit=nas-restore-immich --collect \
+  /usr/local/sbin/nas-server-rclone-restore.sh immich /WD4TB/shared/v1/personal/immich
+
+systemd-run --unit=nas-restore-obsidian --collect \
+  /usr/local/sbin/nas-server-rclone-restore.sh obsidian /WD4TB/shared/v1/personal/obsidian
+```
+
+Monitor from another SSH session:
+
+```bash
+systemctl status nas-restore-immich --no-pager
+systemctl status nas-restore-obsidian --no-pager
+
+# follow journal output
+journalctl -u nas-restore-immich -f
+
+# or tail the wrapper's own log
+tail -f $(ls -t /var/log/rclone/immich-restore-*.log | head -1)
+```
+
+- The log is **not continuous**: at startup the wrapper prints the thaw request JSON (`"Not GLACIER or DEEP_ARCHIVE..."` is normal for instant-retrieval `GLACIER_IR` objects), then `waiting for thaw`, sleeps 900 s, and then checks status every ~15 min. It logs `still thawing (N/384)` while old objects thaw, or `thaw complete (or nothing needed thawing)` followed by copy, `manifest verification OK`, and `restore complete: ...`. Pressing `Ctrl-C` stops only `tail`, not the restore unit.
+- Transient units do **not** survive a host reboot. If that happens, re-run with `SKIP_THAW=1`:
   ```bash
-  systemd-run --unit=rclone-restore --collect \
-    rclone copy vault:v1/personal/obsidian /WD4TB/shared/v1/personal/obsidian --log-file /var/log/rclone/restore.log --stats 30s
-  journalctl -u rclone-restore -f      # watch;  systemctl status rclone-restore
+  systemd-run --unit=nas-restore-immich --collect \
+    env SKIP_THAW=1 /usr/local/sbin/nas-server-rclone-restore.sh immich /WD4TB/shared/v1/personal/immich
   ```
-- Verify content against the stored SHA-256 manifest (`vault:manifests/<job>.sha256`) afterwards.
+  This also resumes an interrupted run after thaw has already been requested.
+- Interactive alternative: `apt-get update && apt-get install -y tmux`, then `tmux new -s restore` and run the wrapper directly.
+- The wrapper exits with a clear permission error if `s3:RestoreObject` is missing; check `/var/log/rclone/<job>-restore-*.log`.
+- It verifies the SHA-256 manifest (`vault:manifests/<job>.sha256`) before reporting success.
+
+**After the restores finish and manifests verify**, re-enable the timers (or re-run `task apply:node STACK_NAME=proxmox_atlas`, which is idempotent and re-enables them):
+
+```bash
+systemctl enable --now \
+  nas-server-rclone-immich.timer \
+  nas-server-rclone-obsidian.timer \
+  nas-server-zfs-snapshot.timer
+```
+
+> **Note:** `task apply:node` installs/enables the backup timers during the NODE phase, *before* step 2 restores any data. Manual pausing is therefore mandatory today; a future improvement could defer timer enablement until after the NAS restore (or have the restore wrapper/role leave them disabled on a fresh node).
 
 This step is not Ansible — take as long as needed before proceeding.
 
@@ -93,10 +123,11 @@ The combined form of:
 - **`ansible:apply:guest`** — base/hardening/runtimes/k8s/services + NAS client; k3s + ArgoCD come up and the apps' NFS PVCs mount the **already-restored** dirs (the provisioner's `MkdirAll` tolerates the pre-existing `v1/<ns>/<pvc>` dirs).
 
 ### 4. App-level restores
-- **Immich** — library already restored (step 3); load its **DB** via Immich's own restore, from `/data/backups/`. See [restore-immich](restore-immich.md).
-- **Obsidian** — files restored; see [restore-obsidian](restore-obsidian.md).
-- **Authentik** — Velero (separate S3 BSL).
-- **SSL certs** — cert-manager re-issues automatically; see [restore-ssl-cert](restore-ssl-cert.md).
+1. **Authentik (if present)** — restore **first** from Velero `daily-security` + DB import; Immich OAuth requires the original Authentik user UUIDs. See [restore-authentik](restore-authentik.md).
+2. **Immich** — library already restored (step 2); load its **DB** via Immich's own maintenance-UI restore from `/data/backups/immich-db-backup-*.sql.gz` (not `restore-point-*`). See [restore-immich](restore-immich.md).
+3. **Obsidian** — files restored; see [restore-obsidian](restore-obsidian.md).
+4. **SSL certs** — pause cert-manager before restore (or let cert-manager re-issue); see [restore-ssl-cert](restore-ssl-cert.md).
+5. **Penpot** — restore `daily-penpot` Velero backup + assets from `hyperion-app-backups/apps/penpot/assets/`; see [restore-penpot](restore-penpot.md).
 
 ---
 
@@ -113,3 +144,4 @@ The combined form of:
 - **AWS OpenTofu state is local** (`*.tfstate` gitignored). On a fresh control machine, `tofu apply aws_kyoto` would try to *create* resources that already exist in AWS → fails without an import. Needs a remote backend or an import runbook (tracked in `planning/BACKLOG.md`).
 - **The offsite backup must exist** — the first backup must have run before a DR restore is possible.
 - **The crypt password must be recoverable** (vault **and** a password manager).
+- **Backup timers are enabled before restore** — `task apply:node` starts the rclone/ZFS timers in step 1, but data is only restored in step 2. Pause them manually during step 2; consider deferring timer enablement in the role until after restore.

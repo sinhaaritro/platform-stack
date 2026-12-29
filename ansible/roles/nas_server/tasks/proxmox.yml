@@ -41,11 +41,12 @@
 - name: Create declared pools that do not exist and are not importable
   community.general.zpool:
     name: "{{ item.name }}"
-    vdev: "{{ item.vdev | default('single') }}"
-    disks: "{{ item.disks }}"
+    vdevs:
+      - type: "{{ nas_server_pve_vdev_type[item.vdev | default('single')] }}"
+        disks: "{{ item.disks }}"
     state: present
     force: "{{ item.wipe | default(false) }}"
-    properties: "{{ {'ashift': item.props.ashift} if (item.props.ashift is defined) else {} }}"
+    pool_properties: "{{ {'ashift': item.props.ashift} if (item.props.ashift is defined) else {} }}"
   loop: "{{ storage.pools | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
