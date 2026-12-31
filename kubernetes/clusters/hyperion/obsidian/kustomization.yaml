@@ -14,4 +14,4 @@ components:
   - ../../../apps/services/obsidian/components/storage
   - ./components/storage-vaults-nfs
   - ../../../apps/services/obsidian/components/auth-authentik
-  - ../../../apps/services/obsidian/components/maintenance
+  # - ../../../apps/services/obsidian/components/maintenance
