@@ -12,4 +12,4 @@ components:
   - ../../../apps/infrastructure/cert-manager/components/ssl
   - ./components/secrets
   # - ../../../apps/infrastructure/cert-manager/components/auto-retry
-  # - ../../../apps/infrastructure/cert-manager/components/maintenance
+  - ../../../apps/infrastructure/cert-manager/components/maintenance
