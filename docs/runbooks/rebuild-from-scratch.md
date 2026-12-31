@@ -115,6 +115,12 @@ systemctl enable --now \
 This step is not Ansible — take as long as needed before proceeding.
 
 ### 3. GUEST phase — VMs/LXCs + k3s/services/apps (Tofu → Ansible)
+
+> **Pre-guest maintenance check — BEFORE `task apply:guest` / ArgoCD syncs apps.**
+> **Check every app restore runbook in `docs/runbooks/restore-*.md` (Step 0 / Step 1 maintenance section) before the guest phase.** Today, only **cert-manager must be paused before the cluster boots**: uncomment `kubernetes/clusters/hyperion/cert-manager/kustomization.yaml` → `cert-manager/components/maintenance` (see [restore-ssl-cert](restore-ssl-cert.md) Step 0) and verify `0/0` replicas after sync. If cert-manager starts while TLS Secrets are absent, it creates fresh Let's Encrypt orders.
+>
+> Currently Authentik/Obsidian/Penpot are paused at their restore step and Immich uses its built-in DB maintenance UI, but future apps may need maintenance mode enabled before boot — always check the other restore runbooks and add their maintenance components before `task apply:guest` if required.
+
 ```bash
 task apply:guest STACK_NAME=proxmox_atlas
 ```
@@ -123,6 +129,9 @@ The combined form of:
 - **`ansible:apply:guest`** — base/hardening/runtimes/k8s/services + NAS client; k3s + ArgoCD come up and the apps' NFS PVCs mount the **already-restored** dirs (the provisioner's `MkdirAll` tolerates the pre-existing `v1/<ns>/<pvc>` dirs).
 
 ### 4. App-level restores
+
+> **Before each restore:** for apps whose runbook requires a maintenance/pause step (Authentik, Obsidian, Penpot), verify the app is actually scaled to `0/0` before restoring, and re-enable it only after the restore verifies cleanly. Immich uses its built-in DB maintenance UI.
+
 1. **Authentik (if present)** — restore **first** from Velero `daily-security` + DB import; Immich OAuth requires the original Authentik user UUIDs. See [restore-authentik](restore-authentik.md).
 2. **Immich** — library already restored (step 2); load its **DB** via Immich's own maintenance-UI restore from `/data/backups/immich-db-backup-*.sql.gz` (not `restore-point-*`). See [restore-immich](restore-immich.md).
 3. **Obsidian** — files restored; see [restore-obsidian](restore-obsidian.md).

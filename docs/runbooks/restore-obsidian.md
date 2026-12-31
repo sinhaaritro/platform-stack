@@ -8,6 +8,8 @@
 
 ## Runbook Steps
 
+> **Maintenance check first:** Before restoring, confirm the Obsidian maintenance component is enabled and `deployment/obsidian` is `0/0` (Step 2). On a freshly rebuilt cluster, enable it **before** ArgoCD starts Obsidian so it doesn't write while files are restored.
+
 ### 1. Identify Backup Name
 Find the latest daily backup name for Obsidian:
 ```bash
@@ -16,7 +18,7 @@ kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-obsidia
 
 ### 2. Enable Maintenance Mode
 Scales the live Obsidian application to `0` replicas to lock files during the restore:
-1. In `kubernetes/clusters/ruth/obsidian/kustomization.yaml`, uncomment the maintenance component line:
+1. In `kubernetes/clusters/hyperion/obsidian/kustomization.yaml`, uncomment the maintenance component line:
    ```yaml
    components:
      - ../../../apps/services/obsidian/components/maintenance

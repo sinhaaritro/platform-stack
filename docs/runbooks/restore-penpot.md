@@ -17,6 +17,8 @@ Penpot has two independent backup halves and both must be restored from the same
 
 ## Prerequisites
 
+> **Maintenance/pause check first:** Penpot has no maintenance component. Before Step 2.3, scale its deployments (`penpot-backend`, `penpot-frontend`, `penpot-exporter`, `penpot-admin-console`, `penpot-mcp`) to 0, suspend the `penpot-assets-backup` CronJob, and temporarily disable ArgoCD auto-sync for `hyperion-penpot` if enabled. Verify 0 replicas before restoring the DB or assets; re-enable ArgoCD only after verification.
+
 - Cluster is running with ArgoCD, PostgreSQL 19 (`storage`), and SeaweedFS S3 (`storage`) available.
 - Velero is healthy and its AWS BSL is Available:
   ```bash
