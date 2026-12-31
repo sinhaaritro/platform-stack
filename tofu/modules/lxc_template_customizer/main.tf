@@ -31,6 +31,9 @@ resource "null_resource" "lxc_template_customizer" {
       cache_dir       = var.local_cache_dir
       target_filename = each.value.filename
     }))
+    # Rebuild if the cached local artifact was removed (e.g. /var/tmp cleaned),
+    # otherwise the upload resource fails with "no such file or directory".
+    file_state = fileexists(each.value.target_path) ? "exists" : "missing-${timestamp()}"
   }
 
   provisioner "local-exec" {

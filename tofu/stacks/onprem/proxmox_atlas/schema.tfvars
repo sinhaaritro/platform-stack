@@ -312,7 +312,7 @@ resources = {
       memory_size       = 8096
       disk_datastore_id = "local-lvm"
       os_version        = "26.04"
-      disk_size         = 16
+      disk_size         = 64
     }
 
     nodes = {
