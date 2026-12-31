@@ -79,7 +79,7 @@ Before any restore:
 # 1. Find the backup
 kubectl get backups.velero.io -n backup \
   -l velero.io/schedule-name=<SCHEDULE_NAME> \
-  --sort-by=.metadata.creationTimestamp
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
 
 # 2. Create the restore (namespace-mapped)
 cat <<EOF | kubectl apply -f -
@@ -137,7 +137,7 @@ kubectl delete restore <APP>-restore -n backup
 # 1. Find the backup
 kubectl get backups.velero.io -n backup \
   -l velero.io/schedule-name=<SCHEDULE_NAME> \
-  --sort-by=.metadata.creationTimestamp
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
 
 # 2. Enable maintenance mode (scale app to 0)
 #    Option A: Via Git (recommended — ArgoCD-safe)
@@ -259,7 +259,7 @@ kubectl delete restore <APP>-restore -n backup
 # 1. Find the backup
 kubectl get backups.velero.io -n backup \
   -l velero.io/schedule-name=<SCHEDULE_NAME> \
-  --sort-by=.metadata.creationTimestamp
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
 
 # 2. Create the restore (namespace-mapped)
 cat <<EOF | kubectl apply -f -

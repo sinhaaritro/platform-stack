@@ -34,9 +34,9 @@ Scale the cert-manager Deployments (`cert-manager`, `cert-manager-cainjector`, `
    ```
    If the count is non-zero, cert-manager was already issuing before it was paused. Delete the in-flight objects so that, after the restore, cert-manager **adopts the restored keypairs** instead of completing stale orders:
    ```bash
-   kubectl delete orders.acme.cert-manager.io -A
-   kubectl delete certificaterequests.cert-manager.io -A
-   kubectl delete challenges.acme.cert-manager.io -A
+   kubectl delete orders.acme.cert-manager.io -A --all
+   kubectl delete certificaterequests.cert-manager.io -A --all
+   kubectl delete challenges.acme.cert-manager.io -A --all
    ```
 
 > **Full cluster rebuild — DR ordering**: the uncomment/re-comment of the maintenance component is the whole trick. The full order is:
@@ -55,8 +55,9 @@ Scale the cert-manager Deployments (`cert-manager`, `cert-manager-cainjector`, `
 ### 1. Identify Backup Name
 Find the latest backup name from the `ssl-certs` schedule:
 ```bash
-kubectl get backups.velero.io -n backup -l velero.io/schedule-name=ssl-certs \
-  -o jsonpath='{range .items[*]}{.status.startTimestamp}{"  "}{.metadata.name}{"\n"}{end}' | sort | tail -1
+LATEST_SSL=$(kubectl get backups.velero.io -n backup -l velero.io/schedule-name=ssl-certs \
+  -o jsonpath='{range .items[*]}{.status.startTimestamp}{"  "}{.metadata.name}{"\n"}{end}' | sort | tail -1 | awk '{print $2}')
+echo "$LATEST_SSL"
 ```
 > **Do not sort on `.metadata.creationTimestamp`.** After a cluster rebuild Velero syncs the Backup objects *from object storage*, so their `creationTimestamp` is the sync time (all within minutes) and does not reflect the real backup order. Sort on `.status.startTimestamp`, or read the date embedded in the name (e.g. `ssl-certs-20261010213020` = `2026-10-10T21:30:20Z`).
 
@@ -68,15 +69,18 @@ velero restore create --from-backup <backup-name> --existing-resource-policy upd
 ```
 
 **Option B — Declarative (via GitOps):**
-1. Edit `kubernetes/clusters/hyperion/velero/components/schedules/ssl-cert/restore.yaml` — replace `BACKUP_NAME` on line 7 with the identified backup name.
-2. Push to git and let ArgoCD sync, or apply manually:
-   ```bash
-   kubectl apply -f kubernetes/clusters/hyperion/velero/components/schedules/ssl-cert/restore.yaml
-   ```
+Do not edit the template; substitute the backup name on the fly:
+```bash
+sed "s/BACKUP_NAME/$LATEST_SSL/" \
+  kubernetes/clusters/hyperion/velero/components/schedules/ssl-cert/restore.yaml \
+  | kubectl apply -f -
+```
 
 ### 3. Verify Restore Completion
+Wait for completion instead of polling:
 ```bash
-kubectl get restore ssl-cert-restore -n backup -o jsonpath='{.status.phase}' && echo ""
+kubectl -n backup wait --for=jsonpath='{.status.phase}'=Completed restore/ssl-cert-restore --timeout=30m
+kubectl get restore ssl-cert-restore -n backup -o jsonpath='{.status.phase}{"\n"}'
 ```
 **Expected**: `Phase: Completed` with no warnings or errors.
 
@@ -104,9 +108,9 @@ kubectl get challenges.acme.cert-manager.io -A --no-headers | wc -l
 
 If any count is non-zero, issuance was in flight before the pause (or was re-triggered). Delete the in-flight objects so cert-manager adopts the restored keypairs on resume instead of completing stale orders:
 ```bash
-kubectl delete orders.acme.cert-manager.io -A
-kubectl delete certificaterequests.cert-manager.io -A
-kubectl delete challenges.acme.cert-manager.io -A
+kubectl delete orders.acme.cert-manager.io -A --all
+kubectl delete certificaterequests.cert-manager.io -A --all
+kubectl delete challenges.acme.cert-manager.io -A --all
 ```
 Re-run the counts and confirm all `0` before continuing to Step 4.
 

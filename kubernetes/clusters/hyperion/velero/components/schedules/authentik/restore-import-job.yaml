@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: restore-import
-          image: postgres:19-alpine
+          image: postgres:__PG_VERSION__-alpine
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -45,7 +45,6 @@ spec:
             - -c
             - |
               export PGPASSWORD=$ADMIN_PASSWORD
-              PG_HOST="postgresql-19.storage.svc.cluster.local"
 
               echo "Waiting for PostgreSQL at $PG_HOST..."
               RETRIES=60
@@ -76,10 +75,12 @@ spec:
                 PGPASSWORD=$DB_PASSWORD psql -h "$PG_HOST" -U "$DB_USERNAME" -d "$DB_NAME" -v ON_ERROR_STOP=1
               echo "Restore complete."
           env:
+            - name: PG_HOST
+              value: "__PG_HOST__"
             - name: ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-19-admin
+                  name: postgres-admin
                   key: POSTGRES_PASSWORD
             - name: DB_NAME
               valueFrom:

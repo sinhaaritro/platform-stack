@@ -17,6 +17,14 @@ Penpot has two independent backup halves and both must be restored from the same
 
 ## Prerequisites
 
+> **Postgres version note:** PostgreSQL pod/service names are version-specific. Discover them before starting and substitute them in the commands below:
+> ```bash
+> PG_SVC=$(kubectl -n storage get svc -o name | sed 's#service/##' | grep -E '^postgresql-[0-9]+$' | head -1)
+> PG_POD=$(kubectl -n storage get pods -o name | sed 's#pod/##' | grep -E '^postgresql-[0-9]+-[0-9]+$' | head -1)
+> PG_VERSION=${PG_SVC#postgresql-}
+> echo "svc=$PG_SVC pod=$PG_POD version=$PG_VERSION"
+> ```
+
 > **Maintenance/pause check first:** Penpot has no maintenance component. Before Step 2.3, scale its deployments (`penpot-backend`, `penpot-frontend`, `penpot-exporter`, `penpot-admin-console`, `penpot-mcp`) to 0, suspend the `penpot-assets-backup` CronJob, and temporarily disable ArgoCD auto-sync for `hyperion-penpot` if enabled. Verify 0 replicas before restoring the DB or assets; re-enable ArgoCD only after verification.
 
 - Cluster is running with ArgoCD, PostgreSQL 19 (`storage`), and SeaweedFS S3 (`storage`) available.
@@ -35,12 +43,11 @@ Penpot has two independent backup halves and both must be restored from the same
 ```bash
 kubectl get backups.velero.io -n backup \
   -l velero.io/schedule-name=daily-penpot \
-  --sort-by=.metadata.creationTimestamp
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
 
 LATEST_BACKUP=$(kubectl get backups.velero.io -n backup \
   -l velero.io/schedule-name=daily-penpot \
-  --sort-by=.metadata.creationTimestamp \
-  -o jsonpath='{.items[-1:].metadata.name}')
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort | tail -1)
 echo "$LATEST_BACKUP"
 
 kubectl get backup "$LATEST_BACKUP" -n backup \
@@ -64,8 +71,7 @@ sed "s/BACKUP_NAME/$LATEST_BACKUP/" \
   kubernetes/clusters/hyperion/velero/components/schedules/penpot/restore.yaml \
   | kubectl apply -f -
 
-kubectl get restore penpot-restore -n backup -w
-# Wait until PHASE=Completed, then:
+kubectl -n backup wait --for=jsonpath='{.status.phase}'=Completed restore/penpot-restore --timeout=30m
 kubectl get restore penpot-restore -n backup -o jsonpath='{.status.phase}{"\n"}'
 ```
 
@@ -84,7 +90,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: psql
-      image: postgres:19-alpine
+      image: postgres:19-alpine  # update to postgres:${PG_VERSION}-alpine if the cluster uses another major version
       command: ["sleep", "3600"]
       volumeMounts:
         - name: backup
@@ -121,7 +127,7 @@ ADMIN_USER=$(kubectl -n development get secret penpot-postgres-admin -o jsonpath
 ADMIN_PW=$(kubectl -n development get secret penpot-postgres-admin -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)
 PENPOT_DB_USER=$(kubectl -n development get secret penpot-db-credentials -o jsonpath='{.data.DB_USERNAME}' | base64 -d)
 
-kubectl exec -n storage postgresql-19-0 -- \
+kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1 \
   -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'penpot' AND pid <> pg_backend_pid();"
 ```
@@ -130,22 +136,22 @@ The dump was created with `pg_dump -c -C -O` (clean, create database, no owner).
 
 ```bash
 kubectl exec -n restore penpot-db-restore -- cat /backup/penpot-db.sql | \
-  kubectl exec -i -n storage postgresql-19-0 -- \
+  kubectl exec -i -n storage "$PG_POD" -- \
     env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1
 ```
 
 Restore object ownership to the Penpot role and verify the schema:
 
 ```bash
-kubectl exec -n storage postgresql-19-0 -- \
+kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER DATABASE penpot OWNER TO \"$PENPOT_DB_USER\";"
 
-kubectl exec -n storage postgresql-19-0 -- \
+kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -v ON_ERROR_STOP=1 \
   -c "REASSIGN OWNED BY \"$ADMIN_USER\" TO \"$PENPOT_DB_USER\";"
 
-kubectl exec -n storage postgresql-19-0 -- \
+kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -c '\dt'
 ```
 

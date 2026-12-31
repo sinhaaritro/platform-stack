@@ -25,37 +25,69 @@ Skip this step entirely for the fast path.
 
 #### 1a. Identify the backup
 ```bash
-kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-security --sort-by=.metadata.creationTimestamp
+kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-security \
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
+
+# Pick the latest Completed backup name, e.g.:
+LATEST_SECURITY=daily-security-20261228210055
 ```
 
 #### 1b. Create the `restore` namespace and copy the admin secret
+
+First find the live PostgreSQL version / pod / service / admin secret in the `storage` namespace:
+```bash
+kubectl -n storage get pods,svc,secret | grep -E 'postgres(ql)?-'
+```
+Current cluster (PostgreSQL 19) shows:
+```text
+pod/postgresql-19-0
+service/postgresql-19
+secret/postgres-19-admin
+```
+The number is the PostgreSQL major version. If yours differs (e.g. 20), use your names below. Set them once:
+```bash
+PG_POD=postgresql-19-0
+PG_SVC=postgresql-19
+PG_ADMIN_SECRET=postgres-19-admin
+PG_VERSION=${PG_SVC#postgresql-}
+```
+
+Then create the `restore` namespace and copy the admin secret:
 ```bash
 kubectl create ns restore
-kubectl -n storage get secret postgres-19-admin -o json \
-  | jq 'del(.metadata.resourceVersion,.metadata.uid,.metadata.creationTimestamp,.metadata.ownerReferences) | .metadata.namespace="restore"' \
+kubectl -n storage get secret "$PG_ADMIN_SECRET" -o json \
+  | jq 'del(.metadata.resourceVersion,.metadata.uid,.metadata.creationTimestamp,.metadata.ownerReferences) | .metadata.name="postgres-admin" | .metadata.namespace="restore"' \
   | kubectl apply -f -
 ```
-The import job needs `postgres-19-admin` in the `restore` namespace. If `jq` is unavailable, use Python instead:
+The import job expects the version-neutral secret name `postgres-admin` in the `restore` namespace. If `jq` is unavailable, use Python instead:
 
 ```bash
-kubectl -n storage get secret postgres-19-admin -o json \
-  | python3 -c 'import json,sys; d=json.load(sys.stdin); d["metadata"]={"name":"postgres-19-admin","namespace":"restore"}; print(json.dumps(d))' \
+kubectl -n storage get secret "$PG_ADMIN_SECRET" -o json \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); d["metadata"]={"name":"postgres-admin","namespace":"restore"}; print(json.dumps(d))' \
   | kubectl apply -f -
 ```
 
-> **Fast path:** skip this entire step. The live `security` namespace already has `postgres-19-admin` and `authentik-db-credentials`, which the import job uses.
+> **Fast path:** skip the Velero/namespace restore part, but still run the discovery and `PG_*` variable block above. Ensure `security` has a secret named `postgres-admin` (copy it from the live admin secret if only the versioned name exists):
+> ```bash
+> kubectl -n security get secret postgres-admin >/dev/null 2>&1 || \
+>   kubectl -n storage get secret "$PG_ADMIN_SECRET" -o json \
+>   | python3 -c 'import json,sys; d=json.load(sys.stdin); d["metadata"]={"name":"postgres-admin","namespace":"security"}; print(json.dumps(d))' \
+>   | kubectl apply -f -
+> ```
 
 #### 1c. Apply the namespace-mapped restore
-Edit `kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore.yaml` — replace `BACKUP_NAME` with the backup name from 1a — then apply:
+Do not edit the template; substitute the backup name on the fly:
 ```bash
-kubectl apply -f kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore.yaml
+sed "s/BACKUP_NAME/$LATEST_SECURITY/" \
+  kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore.yaml \
+  | kubectl apply -f -
 ```
 The template carries `namespaceMapping: security → restore`, `existingResourcePolicy: none`, `restorePVs: true`.
 
 #### 1d. Verify the restore, then scale down duplicates
+Wait until the restore reaches `Completed` instead of polling it repeatedly:
 ```bash
-kubectl -n backup get restore security-restore -o jsonpath='{.status.phase}' && echo ""
-# Expected: Completed
+kubectl -n backup wait --for=jsonpath='{.status.phase}'=Completed restore/security-restore --timeout=30m
 kubectl -n backup get podvolumerestores.velero.io -l velero.io/restore-name=security-restore
 # Expected: all Completed
 kubectl -n restore get pods | grep authentik-db-dump
@@ -91,7 +123,9 @@ Choose the variant that matches where the dump PVC is:
 
 - **Full DR — dump restored into `restore`:**
   ```bash
-  sed 's/namespace: security/namespace: restore/' \
+  sed -e 's/namespace: security/namespace: restore/' \
+      -e "s/__PG_HOST__/${PG_SVC}.storage.svc.cluster.local/" \
+      -e "s/__PG_VERSION__/${PG_VERSION}/" \
     kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore-import-job.yaml \
     | kubectl apply -f -
   kubectl -n restore wait --for=condition=complete job/authentik-db-restore-import --timeout=10m
@@ -100,7 +134,10 @@ Choose the variant that matches where the dump PVC is:
 
 - **Fast path — live dump PVC in `security`:**
   ```bash
-  kubectl apply -f kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore-import-job.yaml
+  sed -e "s/__PG_HOST__/${PG_SVC}.storage.svc.cluster.local/" \
+      -e "s/__PG_VERSION__/${PG_VERSION}/" \
+    kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore-import-job.yaml \
+    | kubectl apply -f -
   kubectl -n security wait --for=condition=complete job/authentik-db-restore-import --timeout=10m
   kubectl -n security logs job/authentik-db-restore-import --tail=20
   ```
@@ -110,7 +147,7 @@ The job: waits for PostgreSQL → terminates connections → drops the `authenti
 ### 3. Verify data restored
 
 ```bash
-kubectl -n storage exec postgresql-19-0 -- psql -U postgres -d authentik -c \
+kubectl -n storage exec "$PG_POD" -- psql -U postgres -d authentik -c \
   'select id, uuid, username, email from authentik_core_user order by id;'
 # Expected: the original users/UUIDs, e.g. akadmin and aritrosinha
 
@@ -140,11 +177,7 @@ kubectl -n security rollout status deploy/authentik-server --timeout=300s
 kubectl -n security rollout status deploy/authentik-worker --timeout=300s
 ```
 
-If you edited `restore.yaml`, reset the backup name placeholder:
-```bash
-sed -i 's/^  backupName: .*/  backupName: BACKUP_NAME # <-- REPLACE with actual backup name/' \
-  kubernetes/clusters/hyperion/velero/components/schedules/authentik/restore.yaml
-```
+No `restore.yaml` cleanup is needed when using the `sed | kubectl apply` command — the template stays unmodified.
 
 ---
 

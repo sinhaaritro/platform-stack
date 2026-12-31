@@ -62,54 +62,73 @@ The dataset physically lives on the NAS, so restore it **on the NAS — no clust
    > The copy is ~335 MB but can take ~10 minutes depending on S3/network; plan the RTO accordingly.
 ---
 
-## 2. Restore the app + database (from the app DB dump)
+## 2. Restore the database (from the app DB dump)
 
-PostgreSQL lives on a Longhorn PVC (not the NAS), so a rebuilt cluster always starts with an **empty** DB. It is repopulated from Immich's own dump in `/data/backups/` (wherever those are — on the NAS share, and restored in step 1 if the NAS was lost).
+PostgreSQL lives on a Longhorn PVC (not the NAS). Rebuilding the cluster starts with an empty DB; restoring the NAS dataset does **not** restore the DB. This step is required to load the DB from Immich's own dump in `/data/backups/`.
 
-> **Scenario A (NAS intact):** do not restore the NAS dataset and do not use AWS. Keep `/data` as-is; only the app and DB are rebuilt. If the whole cluster is lost, rebuild from Git and restore Authentik first. If only the Immich app/DB is lost, drop/recreate the DB and start the app — the PVC is already bound.
+> **Scenario A (NAS intact):** do not restore the NAS dataset and do not use AWS. Keep `/data` as-is; only the app and DB are rebuilt. If the whole cluster is lost, rebuild from Git and restore Authentik first. If only the Immich app/DB is lost, recreate/start the app — the PVC is already bound.
 
-1. Rebuild/bring up the cluster from Git (or, if only the Immich app/DB was lost, recreate the DB and start the app); confirm the `immich` PVC binds to the (populated) share:
+Confirm the `immich` PVC is bound to the populated share:
+
+```bash
+kubectl -n personal get pvc immich
+kubectl -n personal exec deploy/immich-server -- ls /data   # upload library profile thumbs encoded-video backups
+```
+
+### Old way — normal web UI (if an admin already exists)
+
+If Immich is already running normally with an admin account:
+
+1. Open Immich → **Administration → Maintenance → Restore database backup**.
+2. Pick the newest `immich-db-backup-*.sql.gz` (not `restore-point-*`) and confirm.
+
+### New way — maintenance-mode CLI (used on fresh rebuild / empty DB)
+
+1. **Do not complete first registration** — on an empty DB there is no admin/user in Immich yet. Enable maintenance mode:
+
    ```bash
-   kubectl -n personal get pvc immich
-   kubectl -n personal exec deploy/immich-server -- ls /data   # upload library profile thumbs encoded-video backups
+   kubectl -n personal exec deploy/immich-server -- \
+     /usr/src/app/server/bin/immich-admin enable-maintenance-mode
    ```
-2. Restore the DB from the newest `/data/backups/*.sql.gz` via the maintenance UI (see **DB restore via the maintenance UI**). Use a dump taken after the OAuth link if you need the exact `oauthId`; a pre-link dump has `oauthId=""` and the first Authentik login links by email.
-3. Log in and verify the timeline/albums.
 
----
+   It prints a maintenance URL/token. **Immich v4 prints the host as `https://my.immich.app/maintenance?token=...` — replace that host with your self-hosted Immich host**, keeping `/maintenance?token=...`:
 
-## DB restore via the maintenance UI
+   ```text
+   https://immich.hyperion.aritrosinha.dpdns.org/maintenance?token=<TOKEN>
+   or
+   https://immich-hyperion.strawslabs.com/maintenance?token=<TOKEN>
+   ```
 
-Use the dump under `/data/backups/`. Immich v3 restores through its own maintenance UI/API.
+   The token expires in ~4 hours; re-running the command regenerates it. If a URL was printed automatically, also check:
 
-1. If the app is running normally with an admin: **Administration → Maintenance → Restore database backup**.
-2. If the DB is empty / no admin: the normal URL shows **“Server is restarting”** and will not show the restore menu. Get the maintenance URL from the logs:
    ```bash
-   kubectl -n personal logs deploy/immich-server | grep -i maintenance
+   kubectl -n personal logs deploy/immich-server | grep -A1 -i "maintenance"
    ```
-   Open the printed `/maintenance?token=...` URL (or the same path on either Immich host). The token expires in ~4 hours. Select the backup on that page.
-3. Pick the newest `immich-db-backup-*.sql.gz`, not `restore-point-*`, and confirm.
-4. Immich: creates a restore point → wipes the DB → restores the dump → runs migrations → health-checks. On failure it **auto-rolls back** to the restore point.
 
-> The maintenance worker starts automatically when the DB has no admin. The normal UI stays on “Server is restarting” until the restore completes.
+2. **Open the maintenance URL** in the browser and select the newest dump `immich-db-backup-*.sql.gz` (not `restore-point-*`), then confirm.
 
-> **Lost the maintenance URL/token?** It is printed only when the maintenance worker starts. Check the current or previous container logs first:
-> ```bash
-> kubectl -n personal logs deploy/immich-server | grep -A1 -i "maintenance mode"
-> kubectl -n personal logs deploy/immich-server --previous | grep -A1 -i "maintenance mode"
-> ```
-> If neither has it, restart the server and follow the logs; a fresh `/maintenance?token=...` URL is printed:
-> ```bash
-> kubectl -n personal rollout restart deploy/immich-server
-> kubectl -n personal logs deploy/immich-server -f | grep -A1 -i "maintenance mode"
-> ```
-> The token expires in ~4 hours.
->
-> You can also enable/regenerate maintenance mode directly:
-> ```bash
-> kubectl -n personal exec deploy/immich-server -- /usr/src/app/server/bin/immich-admin enable-maintenance-mode
-> ```
-> It prints the `/maintenance?token=...` URL, and regenerates the token if maintenance mode is already enabled.
+3. **Wait for the restore to complete.** Immich creates a restore point → wipes the DB → restores the dump → runs migrations → health-checks. On failure it auto-rolls back to the restore point. Watch progress:
+
+   ```bash
+   kubectl -n personal logs deploy/immich-server -f
+   ```
+
+   When complete, disable maintenance mode:
+
+   ```bash
+   kubectl -n personal exec deploy/immich-server -- \
+     /usr/src/app/server/bin/immich-admin disable-maintenance-mode
+   ```
+
+4. **Verify** login (OAuth works because Authentik is restored), timeline, and albums.
+
+5. **Regenerate missing derived files if needed.** `thumbs/` and `encoded-video/` are not backed up/offsite-synced, so after restore run the relevant background jobs from **Administration → Jobs**:
+   - Thumbnail Generation / Preview Generation
+   - Metadata Extraction
+   - Video Conversion / Transcoding
+   - Smart Search / Face Detection (as needed)
+
+   Start the needed jobs (or run all missing jobs) and wait for them to finish; verify the Integrity/Untracked Files report afterward.
 
 **Pick the right file.** `restore-point-immich-db-backup-*.sql.gz` files are snapshots Immich takes *immediately before* each restore — they reflect the **current (often empty) DB**, not your data. Always pick `immich-db-backup-*.sql.gz`.
 

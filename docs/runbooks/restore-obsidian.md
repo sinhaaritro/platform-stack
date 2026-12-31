@@ -13,7 +13,8 @@
 ### 1. Identify Backup Name
 Find the latest daily backup name for Obsidian:
 ```bash
-kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-obsidian --sort-by=.metadata.creationTimestamp
+kubectl get backups.velero.io -n backup -l velero.io/schedule-name=daily-obsidian \
+  -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,START:.status.startTimestamp' --no-headers | sort -k3
 ```
 
 ### 2. Enable Maintenance Mode
@@ -35,21 +36,19 @@ Scales the live Obsidian application to `0` replicas to lock files during the re
    ```
    *(Ensure READY shows `0/0`)*
 
-### 3. Update & Apply Restore Configuration
-1. Replace `BACKUP_NAME` in `restore.yaml` (at the bottom of this directory).
-2. Apply the restore manifest:
-   ```bash
-   kubectl apply -f restore.yaml
-   ```
+### 3. Apply Restore Configuration
+Do not edit the template; substitute the backup name on the fly:
+```bash
+LATEST_OBSIDIAN=<backup name from Step 1>
+sed "s/BACKUP_NAME/$LATEST_OBSIDIAN/" \
+  kubernetes/clusters/hyperion/velero/components/schedules/obsidian/restore.yaml \
+  | kubectl apply -f -
+```
 
 ### 4. Verify Velero Restore Completion
-Verify the restore has finished:
+Wait for completion instead of polling:
 ```bash
-kubectl get restore obsidian-restore -n backup -o jsonpath='{.status.phase}' && echo ""
-```
-**Expected output**:
-```text
-Completed
+kubectl -n backup wait --for=jsonpath='{.status.phase}'=Completed restore/obsidian-restore --timeout=30m
 ```
 
 ### 5. Copy Restored PVC Data to Live PVC
@@ -123,7 +122,7 @@ Since Velero restores to the `restore` namespace, we copy files from the restore
    ```
 
 ### 6. Disable Maintenance Mode
-1. In `kubernetes/clusters/ruth/obsidian/kustomization.yaml`, comment out the maintenance component:
+1. In `kubernetes/clusters/hyperion/obsidian/kustomization.yaml`, comment out the maintenance component:
    ```yaml
    components:
      # - ../../../apps/services/obsidian/components/maintenance
