@@ -1,0 +1,40 @@
+# DR helper: temporary pods used by docs/runbooks/restore-obsidian.md to copy
+# the Velero-restored obsidian-config PVC from the restore namespace into the
+# live personal namespace. Not applied by ArgoCD.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-mount
+  namespace: personal
+spec:
+  containers:
+  - name: mount
+    image: alpine
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - name: data
+      mountPath: /config
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: obsidian-config
+  restartPolicy: Never
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-mount
+  namespace: restore
+spec:
+  containers:
+  - name: mount
+    image: alpine
+    command: ["sleep", "3600"]
+    volumeMounts:
+    - name: data
+      mountPath: /config
+  volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: obsidian-config
+  restartPolicy: Never

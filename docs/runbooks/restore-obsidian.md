@@ -37,9 +37,11 @@ Scales the live Obsidian application to `0` replicas to lock files during the re
    *(Ensure READY shows `0/0`)*
 
 ### 3. Apply Restore Configuration
-Do not edit the template; substitute the backup name on the fly:
+Create the target namespace, then substitute the backup name on the fly without editing the template:
 ```bash
-LATEST_OBSIDIAN=<backup name from Step 1>
+kubectl create ns restore
+
+LATEST_OBSIDIAN=daily-obsidian-20261228213055
 sed "s/BACKUP_NAME/$LATEST_OBSIDIAN/" \
   kubernetes/clusters/hyperion/velero/components/schedules/obsidian/restore.yaml \
   | kubectl apply -f -
@@ -54,53 +56,11 @@ kubectl -n backup wait --for=jsonpath='{.status.phase}'=Completed restore/obsidi
 ### 5. Copy Restored PVC Data to Live PVC
 Since Velero restores to the `restore` namespace, we copy files from the restored volume back to the live volume:
 
-1. Start a temporary pod in `personal` namespace mounting the live PVC:
+1. Create both temporary copy pods from the committed manifest:
    ```bash
-   cat <<'EOF' | kubectl apply -f -
-   apiVersion: v1
-   kind: Pod
-   metadata:
-     name: pvc-mount
-     namespace: personal
-   spec:
-     containers:
-     - name: mount
-       image: alpine
-       command: ["sleep", "3600"]
-       volumeMounts:
-       - name: data
-         mountPath: /config
-     volumes:
-     - name: data
-       persistentVolumeClaim:
-         claimName: obsidian-config
-     restartPolicy: Never
-   EOF
+   kubectl apply -f kubernetes/clusters/hyperion/velero/components/schedules/obsidian/restore-copy-pods.yaml
    ```
-2. Start a temporary pod in `restore` namespace mounting the restored PVC:
-   ```bash
-   cat <<'EOF' | kubectl apply -f -
-   apiVersion: v1
-   kind: Pod
-   metadata:
-     name: pvc-mount
-     namespace: restore
-   spec:
-     containers:
-     - name: mount
-       image: alpine
-       command: ["sleep", "3600"]
-       volumeMounts:
-       - name: data
-         mountPath: /config
-     volumes:
-     - name: data
-       persistentVolumeClaim:
-         claimName: obsidian-config
-     restartPolicy: Never
-   EOF
-   ```
-3. Wait for both pods to transition to Running:
+2. Wait for both pods to become Ready:
    ```bash
    kubectl wait pod/pvc-mount -n personal --for=condition=Ready --timeout=60s
    kubectl wait pod/pvc-mount -n restore --for=condition=Ready --timeout=60s
@@ -109,12 +69,12 @@ Since Velero restores to the `restore` namespace, we copy files from the restore
    ```text
    pod/pvc-mount condition met
    ```
-4. Copy the data: `restore volume` -> `local workstation` -> `live volume`:
+3. Copy the data: `restore volume` -> `local workstation` -> `live volume`. Use `/.' on both copies so the **contents** merge into `/config`; without it `kubectl cp` creates a nested `/config/obsidian-restore-data` folder:
    ```bash
-   kubectl cp restore/pvc-mount:/config ./obsidian-restore-data
-   kubectl cp ./obsidian-restore-data personal/pvc-mount:/config
+   kubectl cp restore/pvc-mount:/config/. ./obsidian-restore-data
+   kubectl cp ./obsidian-restore-data/. personal/pvc-mount:/config
    ```
-5. Clean up temporary workstation files and pods:
+4. Clean up temporary workstation files and pods:
    ```bash
    kubectl delete pod pvc-mount -n personal
    kubectl delete pod pvc-mount -n restore
