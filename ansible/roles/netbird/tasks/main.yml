@@ -53,6 +53,66 @@
   changed_when: false
   failed_when: netbird_status_check.rc is defined and netbird_status_check.rc > 1
 
+- name: Clean stale offline NetBird peer before enrolling
+  when:
+    - netbird_setup_key_atlas_onboarding is defined
+    - netbird_management_token is defined
+    - "'Connected' not in netbird_status_check.stdout"
+  become: false
+  delegate_to: localhost
+  block:
+    - name: Initialize stale NetBird peer list
+      ansible.builtin.set_fact:
+        netbird_stale_peers: []
+
+    - name: List NetBird peers
+      ansible.builtin.uri:
+        url: "{{ netbird_management_url }}/api/peers"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Token {{ netbird_management_token }}"
+        return_content: true
+        status_code: 200
+      register: netbird_peers_api
+      no_log: true
+
+    - name: Identify stale offline NetBird peers matching this hostname and group
+      ansible.builtin.set_fact:
+        netbird_stale_peers: "{{ (netbird_stale_peers | default([])) + [item] }}"
+      loop: "{{ netbird_peers_api.json | default([]) }}"
+      when:
+        - item.hostname | default('') == inventory_hostname
+        - not (item.connected | default(false) | bool)
+        - netbird_cleanup_group in (item.groups | default([]) | map(attribute='name') | list)
+
+    - name: Fail if more than one stale peer matches
+      ansible.builtin.assert:
+        that:
+          - netbird_stale_peers | length <= 1
+        fail_msg: >-
+          Refusing cleanup: found {{ netbird_stale_peers | length }} offline
+          peers matching hostname={{ inventory_hostname }} and
+          group={{ netbird_cleanup_group }}.
+
+    - name: Report stale NetBird peer(s) to remove
+      ansible.builtin.debug:
+        msg: >-
+          Removing stale offline NetBird peer(s):
+          {{ netbird_stale_peers | map(attribute='id') | list }}
+      when: netbird_stale_peers | length > 0
+
+    - name: Delete stale offline NetBird peer(s)
+      ansible.builtin.uri:
+        url: "{{ netbird_management_url }}/api/peers/{{ item.id }}"
+        method: DELETE
+        headers:
+          Accept: application/json
+          Authorization: "Token {{ netbird_management_token }}"
+        status_code: [200, 204]
+      loop: "{{ netbird_stale_peers }}"
+      no_log: true
+
 - name: Connect node to NetBird mesh using onboarding setup key
   ansible.builtin.command: >
     netbird up --setup-key {{ netbird_setup_key_atlas_onboarding }} --hostname {{ inventory_hostname }}

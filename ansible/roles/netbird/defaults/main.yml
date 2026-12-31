@@ -1,0 +1,7 @@
+---
+# Group (NetBird's equivalent of a tag) that identifies peers managed by this
+# Ansible role. Only stale peers with this group are eligible for cleanup.
+netbird_cleanup_group: "proxmox-atlas"
+
+# NetBird Management API base URL used for pre-enrollment peer cleanup.
+netbird_management_url: "https://api.netbird.io"

@@ -9,6 +9,14 @@ resource "netbird_group" "groups" {
   name = coalesce(each.value.name, each.key)
 }
 
+# Rotate setup keys before their 90-day expiry (configured in schema.tfvars).
+# time_rotating advances rotation_runs on this cadence; replace_triggered_by
+# then replaces the setup keys, so keys are refreshed on a later tofu apply
+# instead of requiring a manual `tofu taint`.
+resource "time_rotating" "setup_keys" {
+  rotation_days = 80
+}
+
 # --- Netbird Setup Keys ---
 resource "netbird_setup_key" "keys" {
   for_each = try(var.netbird.setup_keys, {})
@@ -23,6 +31,10 @@ resource "netbird_setup_key" "keys" {
     for group_key in try(each.value.auto_groups, []) :
     try(netbird_group.groups[group_key].id, group_key)
   ]
+
+  lifecycle {
+    replace_triggered_by = [time_rotating.setup_keys]
+  }
 }
 
 # --- Netbird Network Routes ---
@@ -149,6 +161,7 @@ resource "local_sensitive_file" "ansible_inventory" {
     [for k, v in netbird_setup_key.keys :
       "    netbird_setup_key_${replace(k, "-", "_")}: \"${v.key}\""
     ],
+    ["    netbird_management_token: \"${var.netbird_management_token}\""],
     [""]
   ))
 }
