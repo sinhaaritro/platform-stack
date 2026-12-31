@@ -140,16 +140,23 @@ kubectl exec -n restore penpot-db-restore -- cat /backup/penpot-db.sql | \
     env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1
 ```
 
-Restore object ownership to the Penpot role and verify the schema:
+Restore object ownership to the Penpot role and verify the schema. Note: `REASSIGN OWNED BY postgres` fails because Postgres owns system/extension objects; reassign the schema and application objects explicitly:
 
 ```bash
 kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER DATABASE penpot OWNER TO \"$PENPOT_DB_USER\";"
 
-kubectl exec -n storage "$PG_POD" -- \
-  env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -v ON_ERROR_STOP=1 \
-  -c "REASSIGN OWNED BY \"$ADMIN_USER\" TO \"$PENPOT_DB_USER\";"
+kubectl exec -i -n storage "$PG_POD" -- \
+  env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -v ON_ERROR_STOP=1 <<SQL
+ALTER SCHEMA public OWNER TO "$PENPOT_DB_USER";
+SELECT format('ALTER TABLE %I.%I OWNER TO %I;', schemaname, tablename, '$PENPOT_DB_USER')
+FROM pg_tables WHERE schemaname = 'public' AND tableowner = '$ADMIN_USER' \gexec
+SELECT format('ALTER SEQUENCE %I.%I OWNER TO %I;', schemaname, sequencename, '$PENPOT_DB_USER')
+FROM pg_sequences WHERE schemaname = 'public' AND sequenceowner = '$ADMIN_USER' \gexec
+SELECT format('ALTER VIEW %I.%I OWNER TO %I;', schemaname, viewname, '$PENPOT_DB_USER')
+FROM pg_views WHERE schemaname = 'public' AND viewowner = '$ADMIN_USER' \gexec
+SQL
 
 kubectl exec -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -c '\dt'
