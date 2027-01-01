@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "alertmanager.hyperion.aritrosinha.dpdns.org"
+        - "alertmanager-hyperion.aritrosinha.dpdns.org"
       secretName: alertmanager-tls
   rules:
-    - host: "alertmanager.hyperion.aritrosinha.dpdns.org"
+    - host: "alertmanager-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

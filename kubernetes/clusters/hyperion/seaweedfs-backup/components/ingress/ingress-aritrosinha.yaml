@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "seaweedfs.hyperion.aritrosinha.dpdns.org"
+        - "seaweedfs-hyperion.aritrosinha.dpdns.org"
       secretName: seaweedfs-master-aritrosinha-tls
   rules:
-    - host: "seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /admin
@@ -55,15 +55,15 @@ metadata:
     backuplabel.certificate: "true"
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
-    link.argocd.argoproj.io/external-link: "https://filer.seaweedfs.hyperion.aritrosinha.dpdns.org/"
+    link.argocd.argoproj.io/external-link: "https://filer.seaweedfs-hyperion.aritrosinha.dpdns.org/"
 spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "filer.seaweedfs.hyperion.aritrosinha.dpdns.org"
+        - "filer.seaweedfs-hyperion.aritrosinha.dpdns.org"
       secretName: seaweedfs-filer-aritrosinha-tls
   rules:
-    - host: "filer.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "filer.seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /
@@ -87,10 +87,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "s3.seaweedfs.hyperion.aritrosinha.dpdns.org"
+        - "s3.seaweedfs-hyperion.aritrosinha.dpdns.org"
       secretName: seaweedfs-s3-aritrosinha-tls
   rules:
-    - host: "s3.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "s3.seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /
@@ -110,15 +110,15 @@ metadata:
     backuplabel.certificate: "true"
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
-    link.argocd.argoproj.io/external-link: "https://admin.seaweedfs.hyperion.aritrosinha.dpdns.org/"
+    link.argocd.argoproj.io/external-link: "https://admin.seaweedfs-hyperion.aritrosinha.dpdns.org/"
 spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "admin.seaweedfs.hyperion.aritrosinha.dpdns.org"
+        - "admin.seaweedfs-hyperion.aritrosinha.dpdns.org"
       secretName: seaweedfs-admin-aritrosinha-tls
   rules:
-    - host: "admin.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "admin.seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /
@@ -142,11 +142,11 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
-        - "*.volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
+        - "volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
+        - "*.volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
       secretName: seaweedfs-volume-aritrosinha-tls
   rules:
-    - host: "volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /
@@ -156,7 +156,7 @@ spec:
                 name: seaweedfs-volume
                 port:
                   number: 8080
-    - host: "*.volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - host: "*.volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

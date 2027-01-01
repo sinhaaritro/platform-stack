@@ -36,8 +36,8 @@ Both web origins and the mobile scheme are registered:
 
 ```
 app.immich:///oauth-callback
-https://immich.hyperion.aritrosinha.dpdns.org/auth/login
-https://immich.hyperion.aritrosinha.dpdns.org/user-settings
+https://immich-hyperion.aritrosinha.dpdns.org/auth/login
+https://immich-hyperion.aritrosinha.dpdns.org/user-settings
 https://immich-hyperion.strawslabs.com/auth/login
 https://immich-hyperion.strawslabs.com/user-settings
 ```

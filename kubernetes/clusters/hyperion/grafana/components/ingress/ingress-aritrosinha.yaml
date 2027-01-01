@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "grafana.hyperion.aritrosinha.dpdns.org"
+        - "grafana-hyperion.aritrosinha.dpdns.org"
       secretName: grafana-cert-aritrosinha-tls
   rules:
-    - host: "grafana.hyperion.aritrosinha.dpdns.org"
+    - host: "grafana-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

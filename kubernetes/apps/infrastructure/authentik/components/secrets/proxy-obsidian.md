@@ -14,7 +14,7 @@ The blueprint creates two forward-proxy providers and two applications:
 
 | App | External host | Internal host |
 |---|---|---|
-| `obsidian-private` | `https://obsidian.hyperion.aritrosinha.dpdns.org` | `http://obsidian.personal.svc.cluster.local:3000` |
+| `obsidian-private` | `https://obsidian-hyperion.aritrosinha.dpdns.org` | `http://obsidian.personal.svc.cluster.local:3000` |
 | `obsidian-public` | `https://obsidian-hyperion.strawslabs.com` | `http://obsidian.personal.svc.cluster.local:3000` |
 
 Both are attached to the **Authentik Embedded Outpost** and protected by the

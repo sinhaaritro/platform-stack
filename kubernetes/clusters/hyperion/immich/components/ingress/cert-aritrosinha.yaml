@@ -11,7 +11,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "immich.hyperion.aritrosinha.dpdns.org"
+    - "immich-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"

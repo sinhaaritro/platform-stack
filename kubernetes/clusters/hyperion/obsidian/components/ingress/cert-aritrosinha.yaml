@@ -11,7 +11,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "obsidian.hyperion.aritrosinha.dpdns.org"
+    - "obsidian-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"

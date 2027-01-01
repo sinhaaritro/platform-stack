@@ -37,7 +37,7 @@ grep -R "issuerRef" -A3 kubernetes/clusters/*/*/components/ingress
 The **zone** is the suffix after the hostname prefix. For example:
 
 ```
-immich.hyperion.aritrosinha.dpdns.org  →  zone aritrosinha.dpdns.org
+immich-hyperion.aritrosinha.dpdns.org  →  zone aritrosinha.dpdns.org
 grafana-hyperion.strawslabs.com        →  zone strawslabs.com
 ```
 

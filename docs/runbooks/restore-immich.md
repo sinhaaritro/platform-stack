@@ -6,15 +6,15 @@
 
 ---
 
-## Data layout (Immich v3)
+## Data layout (Immich v4)
 
 | Piece | Where | Backed up by |
 |---|---|---|
-| **Dataset** (media + dumps) | `immich` PVC — NFS, RWX, 50Gi, mounted at `/data` | In place on the NAS. Offsite: rclone → Cloud S3. Local ZFS snapshots are currently disabled. |
+| **Dataset** (media + dumps) | `immich` PVC — NFS, RWX, 50Gi, mounted at `/data` | In place on the NAS. Offsite: rclone → Cloud S3 (new uploads `GLACIER_IR`; older `DEEP_ARCHIVE`). Local ZFS snapshots: daily, keep 7. |
 | — `upload/`, `library/` | originals + storage-template copies | as above |
 | — `profile/`, `thumbs/`, `encoded-video/` | avatars / thumbnails / transcodes | `profile` yes; `thumbs` + `encoded-video` excluded (regenerable) |
 | — `backups/` | app DB dumps (`immich-db-backup-<timestamp>-v<version>-pg<pg>.sql.gz`, keep 14, daily 02:00 IST / 20:30 UTC) | as above (**must** be included) |
-| **Database** | PostgreSQL 18 on a **Longhorn** PVC (SSD) — *not* on the NAS | via the app dump in `/data/backups` |
+| **Database** | PostgreSQL 19 on a **Longhorn** PVC (SSD) — *not* on the NAS | via the app dump in `/data/backups` |
 | **K8s manifests / secrets** | Git (ArgoCD) | Git + SealedSecrets |
 
 There is **no Velero schedule for Immich**. K8s state is recovered from Git; data is recovered from the dataset + the DB dump.
@@ -94,7 +94,7 @@ If Immich is already running normally with an admin account:
    It prints a maintenance URL/token. **Immich v4 prints the host as `https://my.immich.app/maintenance?token=...` — replace that host with your self-hosted Immich host**, keeping `/maintenance?token=...`:
 
    ```text
-   https://immich.hyperion.aritrosinha.dpdns.org/maintenance?token=<TOKEN>
+   https://immich-hyperion.aritrosinha.dpdns.org/maintenance?token=<TOKEN>
    or
    https://immich-hyperion.strawslabs.com/maintenance?token=<TOKEN>
    ```
@@ -148,7 +148,7 @@ zcat /data/backups/<dump>.sql.gz | \
 - **Version pinning**: the dump filename embeds the Immich + PG version (`immich-db-backup-<timestamp>-v4.0.0-pg19.0.sql.gz`). Immich does not support downgrades — restore with the same or newer server version. The chart image is pinned in Git, so a rebuilt cluster boots the same version.
 - **DB dump freshness**: daily at 02:00 IST (20:30 UTC), keep 14. RPO for the DB = **1 day while the NAS survives**. The offsite copy syncs daily at 03:00 IST (21:30 UTC), after the DB dump; full NAS/site loss RPO is ~1 day.
 - **Triggering a dump manually**: `POST /api/jobs` with `{"name":"backup-database"}` (admin session/API key). Logs show `Database Backup Starting/Success`.
-- **The DB is not on the NAS**: a rebuilt cluster always starts with an empty Postgres — the dump in `backups/` is the bridge. The NAS ZFS snapshot (B) protects against data corruption/deletion while the HDD survives; it does not contain the DB. **ZFS snapshots are currently disabled** (`snapshots.enabled=false`), so there is no local rollback for accidental media deletion.
+- **The DB is not on the NAS**: a rebuilt cluster always starts with an empty Postgres — the dump in `backups/` is the bridge. The NAS ZFS snapshot (B) protects against data corruption/deletion while the HDD survives; it does not contain the DB. **ZFS snapshots are enabled** (daily, keep 7; verify with `zfs list -t snapshot WD4TB/shared`), providing local rollback for accidental media deletion.
 - **Offsite (C) is active on the NAS**: daily rclone timer (`nas-server-rclone-immich.timer`, 03:00 IST / 21:30 UTC); new uploads use `GLACIER_IR` for fast retrieval. Older DEEP_ARCHIVE objects still need a thaw (~12–48 h) and an IAM policy that allows `s3:RestoreObject`.
 - **`profile/` is cosmetic** (avatars) and *is* included offsite; `thumbs/` and `encoded-video/` are regenerable — deliberately excluded from the offsite sync.
 - **OAuth dependency**: restore Authentik before Immich after a full rebuild.

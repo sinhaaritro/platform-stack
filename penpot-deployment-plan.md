@@ -23,7 +23,7 @@
 |---|---|
 | Namespace | `development` (new shared/common namespace for future apps; declared in Hyperion `system-patches/namespaces.yaml`) |
 | Chart | `penpot/penpot` from `https://helm.penpot.app`, version `1.17.0` (app `2.20.0`) |
-| URL | `https://penpot.hyperion.aritrosinha.dpdns.org` (Traefik websecure + cert-manager) |
+| URL | `https://penpot-hyperion.aritrosinha.dpdns.org` (Traefik websecure + cert-manager) |
 | Auth | Local accounts (registration + password login); no Authentik/OIDC, no SMTP; MCP enabled with key-only auth (no OAuth); telemetry disabled |
 | Database | Shared `postgresql-19` in `storage`; `penpot` DB/user created by app init-db job; `fileDataBackend: db` (Penpot 2.20 treats legacy-db as read-only and uses db) |
 | Valkey | Shared `valkey` in `storage` (required by Penpot; no separate Redis) |
@@ -139,7 +139,7 @@ All buckets in this account use the same region (`ap-southeast-1`), IAM user/key
 
 ### `components/config/` (Phase 1)
 Explicit env patches, per `docs/app_pattern/07-configuration-pattern.md`:
-- `PENPOT_PUBLIC_URI=https://penpot.hyperion.aritrosinha.dpdns.org` on backend/frontend/exporter/admin-console as applicable
+- `PENPOT_PUBLIC_URI=https://penpot-hyperion.aritrosinha.dpdns.org` on backend/frontend/exporter/admin-console as applicable
 - `PENPOT_DATABASE_HOST=postgresql-19.storage.svc.cluster.local`, DB name `penpot`, port `5432`
 - S3 bucket `hyperion-penpot`, endpoint `http://seaweedfs-s3.storage.svc.cluster.local:8333` (FQDN required by frontend nginx resolver), region `us-east-1`
 - flags/telemetry patches where chart env differs
@@ -152,7 +152,7 @@ All SealedSecrets in `development`:
 - Because `development` will be shared with future apps, keep all Penpot-owned names (`penpot-*`) and labels (`app.kubernetes.io/name: penpot` where applicable) prefixed distinctly.
 
 ### `components/ingress/` (Phase 1)
-- Ingress `penpot` in `development`, `ingressClassName: traefik`, entrypoint `websecure`, host `penpot.hyperion.aritrosinha.dpdns.org`, backend service `penpot` port `8080` (chart frontend Service name is `penpot`).
+- Ingress `penpot` in `development`, `ingressClassName: traefik`, entrypoint `websecure`, host `penpot-hyperion.aritrosinha.dpdns.org`, backend service `penpot` port `8080` (chart frontend Service name is `penpot`).
 - Certificate `penpot-tls` using ClusterIssuer `letsencrypt-prod-aritrosinha`, `backuplabel.certificate: "true"`.
 - Verify WebSocket upgrade and ~350 MB upload path through Traefik.
 

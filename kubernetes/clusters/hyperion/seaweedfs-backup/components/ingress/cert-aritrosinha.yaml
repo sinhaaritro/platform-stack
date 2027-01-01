@@ -11,7 +11,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - "seaweedfs-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"
@@ -29,7 +29,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "filer.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - "filer.seaweedfs-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"
@@ -47,7 +47,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "s3.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - "s3.seaweedfs-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"
@@ -65,7 +65,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "admin.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - "admin.seaweedfs-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"
@@ -83,8 +83,8 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
-    - "*.volume.seaweedfs.hyperion.aritrosinha.dpdns.org"
+    - "volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
+    - "*.volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"

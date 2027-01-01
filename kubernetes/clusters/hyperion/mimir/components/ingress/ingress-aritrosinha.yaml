@@ -7,15 +7,15 @@ metadata:
     backuplabel.certificate: "true"
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
-    # link.argocd.argoproj.io/external-link: "https://mimir.hyperion.aritrosinha.dpdns.org/"
+    # link.argocd.argoproj.io/external-link: "https://mimir-hyperion.aritrosinha.dpdns.org/"
 spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "mimir.hyperion.aritrosinha.dpdns.org"
+        - "mimir-hyperion.aritrosinha.dpdns.org"
       secretName: mimir-cert-aritrosinha-tls
   rules:
-    - host: "mimir.hyperion.aritrosinha.dpdns.org"
+    - host: "mimir-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

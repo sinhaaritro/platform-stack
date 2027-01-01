@@ -12,10 +12,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "penpot.hyperion.aritrosinha.dpdns.org"
+        - "penpot-hyperion.aritrosinha.dpdns.org"
       secretName: penpot-tls
   rules:
-    - host: "penpot.hyperion.aritrosinha.dpdns.org"
+    - host: "penpot-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

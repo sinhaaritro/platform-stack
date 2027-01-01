@@ -223,7 +223,70 @@ filtering:
     - domain: "*.quanta.example.com"
       answer: 192.168.0.230
       enabled: false
-    - domain: "*.hyperion.aritrosinha.dpdns.org"
+    - domain: "admin.seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "alertmanager-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "alloy-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "authentik-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "copyparty-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "couchdb-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "filer.seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "grafana-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "immich-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "loki-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "longhorn-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "mimir-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "obsidian-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "penpot-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "rustfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "s3.rustfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "s3.seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "traefik-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "webdav.seaweedfs-hyperion.aritrosinha.dpdns.org"
+      answer: 192.168.0.240
+      enabled: false
+    - domain: "*.volume.seaweedfs-hyperion.aritrosinha.dpdns.org"
       answer: 192.168.0.240
       enabled: false
     - domain: atlas.olympus.strawslabs.com

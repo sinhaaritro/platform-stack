@@ -9,4 +9,4 @@ spec:
     name: letsencrypt-staging-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "*.hyperion.aritrosinha.dpdns.org"
+    - "*.aritrosinha.dpdns.org"

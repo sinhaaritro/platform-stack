@@ -44,9 +44,9 @@ entries:
         - matching_mode: strict
           url: "app.immich:///oauth-callback"
         - matching_mode: strict
-          url: "https://immich.hyperion.aritrosinha.dpdns.org/auth/login"
+          url: "https://immich-hyperion.aritrosinha.dpdns.org/auth/login"
         - matching_mode: strict
-          url: "https://immich.hyperion.aritrosinha.dpdns.org/user-settings"
+          url: "https://immich-hyperion.aritrosinha.dpdns.org/user-settings"
         - matching_mode: strict
           url: "https://immich-hyperion.strawslabs.com/auth/login"
         - matching_mode: strict
@@ -55,7 +55,7 @@ entries:
         # post_logout_redirect_uri=<primary login>; Authentik only redirects
         # if the URI is registered with type logout.
         - matching_mode: strict
-          url: "https://immich.hyperion.aritrosinha.dpdns.org/auth/login"
+          url: "https://immich-hyperion.aritrosinha.dpdns.org/auth/login"
           redirect_uri_type: logout
         - matching_mode: strict
           url: "https://immich-hyperion.strawslabs.com/auth/login"
@@ -74,5 +74,5 @@ entries:
     attrs:
       name: Immich
       provider: !KeyOf immich-provider
-      meta_launch_url: "https://immich.hyperion.aritrosinha.dpdns.org/auth/login?autoLaunch=1"
+      meta_launch_url: "https://immich-hyperion.aritrosinha.dpdns.org/auth/login?autoLaunch=1"
       meta_icon: "https://raw.githubusercontent.com/immich-app/immich/main/docs/static/img/favicon.png"

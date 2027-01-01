@@ -11,7 +11,7 @@ spec:
     name: letsencrypt-prod-aritrosinha
     kind: ClusterIssuer
   dnsNames:
-    - "penpot.hyperion.aritrosinha.dpdns.org"
+    - "penpot-hyperion.aritrosinha.dpdns.org"
   secretTemplate:
     labels:
       backuplabel.certificate: "true"

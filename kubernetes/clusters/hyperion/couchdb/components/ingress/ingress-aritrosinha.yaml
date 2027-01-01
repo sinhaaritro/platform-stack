@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "couchdb.hyperion.aritrosinha.dpdns.org"
+        - "couchdb-hyperion.aritrosinha.dpdns.org"
       secretName: couchdb-tls
   rules:
-    - host: "couchdb.hyperion.aritrosinha.dpdns.org"
+    - host: "couchdb-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

@@ -13,5 +13,5 @@ spec:
       hostAliases:
         - ip: "192.168.0.240"
           hostnames:
-            - authentik.hyperion.aritrosinha.dpdns.org
+            - authentik-hyperion.aritrosinha.dpdns.org
             - authentik-hyperion.strawslabs.com

@@ -140,7 +140,7 @@ kubectl exec -n restore penpot-db-restore -- cat /backup/penpot-db.sql | \
     env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d postgres -v ON_ERROR_STOP=1
 ```
 
-Restore object ownership to the Penpot role and verify the schema. Note: `REASSIGN OWNED BY postgres` fails because Postgres owns system/extension objects; reassign the schema and application objects explicitly:
+Restore object ownership to the Penpot role and verify the schema. The dump contains the `public`, `drizzle`, and `nitrate` schemas (admin-console uses `nitrate`), so reassign all non-system schemas and their objects. Note: `REASSIGN OWNED BY postgres` fails because Postgres owns system/extension objects.
 
 ```bash
 kubectl exec -n storage "$PG_POD" -- \
@@ -150,16 +150,26 @@ kubectl exec -n storage "$PG_POD" -- \
 kubectl exec -i -n storage "$PG_POD" -- \
   env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -v ON_ERROR_STOP=1 <<SQL
 ALTER SCHEMA public OWNER TO "$PENPOT_DB_USER";
+ALTER SCHEMA drizzle OWNER TO "$PENPOT_DB_USER";
+ALTER SCHEMA nitrate OWNER TO "$PENPOT_DB_USER";
 SELECT format('ALTER TABLE %I.%I OWNER TO %I;', schemaname, tablename, '$PENPOT_DB_USER')
-FROM pg_tables WHERE schemaname = 'public' AND tableowner = '$ADMIN_USER' \gexec
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND tableowner = '$ADMIN_USER' \gexec
 SELECT format('ALTER SEQUENCE %I.%I OWNER TO %I;', schemaname, sequencename, '$PENPOT_DB_USER')
-FROM pg_sequences WHERE schemaname = 'public' AND sequenceowner = '$ADMIN_USER' \gexec
+FROM pg_sequences WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND sequenceowner = '$ADMIN_USER' \gexec
 SELECT format('ALTER VIEW %I.%I OWNER TO %I;', schemaname, viewname, '$PENPOT_DB_USER')
-FROM pg_views WHERE schemaname = 'public' AND viewowner = '$ADMIN_USER' \gexec
+FROM pg_views WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND viewowner = '$ADMIN_USER' \gexec
+SELECT format('ALTER MATERIALIZED VIEW %I.%I OWNER TO %I;', schemaname, matviewname, '$PENPOT_DB_USER')
+FROM pg_matviews WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND matviewowner = '$ADMIN_USER' \gexec
+SELECT format('ALTER FUNCTION %I.%I(%s) OWNER TO %I;', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), '$PENPOT_DB_USER')
+FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND pg_get_userbyid(p.proowner) = '$ADMIN_USER' \gexec
 SQL
 
 kubectl exec -n storage "$PG_POD" -- \
-  env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -c '\dt'
+  env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot -c '\dn'
+kubectl exec -n storage "$PG_POD" -- \
+  env PGPASSWORD="$ADMIN_PW" psql -U "$ADMIN_USER" -d penpot \
+  -c "SELECT schemaname, tableowner, count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') GROUP BY 1,2 ORDER BY 1,2;"
 ```
 
 ---
@@ -267,7 +277,7 @@ kubectl -n development rollout status deploy/penpot-backend deploy/penpot-fronte
 ```
 
 Verify:
-1. Log in to `https://penpot.hyperion.aritrosinha.dpdns.org`.
+1. Log in to `https://penpot-hyperion.aritrosinha.dpdns.org`.
 2. Open the restored projects/files; confirm pages, layers, and saved history load.
 3. Load images, fonts, thumbnails, and downloaded/exported files (asset round-trip through SeaweedFS S3).
 4. Confirm MCP plugin connects if used.

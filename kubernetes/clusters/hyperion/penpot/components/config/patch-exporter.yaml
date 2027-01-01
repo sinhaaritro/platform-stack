@@ -12,4 +12,4 @@ spec:
             # - name: PENPOT_PUBLIC_URI
             #   value: "https://penpot-hyperion.strawslabs.com"
             - name: PENPOT_PUBLIC_URI
-              value: "https://penpot.hyperion.aritrosinha.dpdns.org"
+              value: "https://penpot-hyperion.aritrosinha.dpdns.org"

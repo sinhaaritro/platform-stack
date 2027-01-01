@@ -5,11 +5,11 @@ metadata:
   namespace: storage-test
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
-    link.argocd.argoproj.io/external-link: "http://rustfs.hyperion.aritrosinha.dpdns.org/"
+    link.argocd.argoproj.io/external-link: "http://rustfs-hyperion.aritrosinha.dpdns.org/"
 spec:
   ingressClassName: traefik
   rules:
-    - host: "rustfs.hyperion.aritrosinha.dpdns.org"
+    - host: "rustfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /
@@ -27,11 +27,11 @@ metadata:
   namespace: storage-test
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
-    link.argocd.argoproj.io/external-link: "http://s3.rustfs.hyperion.aritrosinha.dpdns.org/"
+    link.argocd.argoproj.io/external-link: "http://s3.rustfs-hyperion.aritrosinha.dpdns.org/"
 spec:
   ingressClassName: traefik
   rules:
-    - host: "s3.rustfs.hyperion.aritrosinha.dpdns.org"
+    - host: "s3.rustfs-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

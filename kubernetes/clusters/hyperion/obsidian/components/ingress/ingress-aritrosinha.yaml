@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "obsidian.hyperion.aritrosinha.dpdns.org"
+        - "obsidian-hyperion.aritrosinha.dpdns.org"
       secretName: obsidian-tls
   rules:
-    - host: "obsidian.hyperion.aritrosinha.dpdns.org"
+    - host: "obsidian-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

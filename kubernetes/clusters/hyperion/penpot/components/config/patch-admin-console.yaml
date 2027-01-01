@@ -12,6 +12,6 @@ spec:
             # - name: PENPOT_PUBLIC_URI
             #   value: "https://penpot-hyperion.strawslabs.com"
             - name: PENPOT_PUBLIC_URI
-              value: "https://penpot.hyperion.aritrosinha.dpdns.org"
+              value: "https://penpot-hyperion.aritrosinha.dpdns.org"
             - name: PENPOT_DATABASE_URI
               value: "postgresql://postgresql-19.storage.svc.cluster.local:5432/penpot"

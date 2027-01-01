@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "alloy.hyperion.aritrosinha.dpdns.org"
+        - "alloy-hyperion.aritrosinha.dpdns.org"
       secretName: alloy-tls
   rules:
-    - host: "alloy.hyperion.aritrosinha.dpdns.org"
+    - host: "alloy-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

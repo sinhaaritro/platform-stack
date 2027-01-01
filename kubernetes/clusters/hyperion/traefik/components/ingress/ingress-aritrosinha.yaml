@@ -6,12 +6,12 @@ metadata:
   labels:
     backuplabel.certificate: "true"
   # annotations:
-  #   link.argocd.argoproj.io/external-link: https://traefik.hyperion.aritrosinha.dpdns.org/dashboard/
+  #   link.argocd.argoproj.io/external-link: https://traefik-hyperion.aritrosinha.dpdns.org/dashboard/
 spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`traefik.hyperion.aritrosinha.dpdns.org`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
+    - match: Host(`traefik-hyperion.aritrosinha.dpdns.org`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
       kind: Rule
       services:
         - name: api@internal

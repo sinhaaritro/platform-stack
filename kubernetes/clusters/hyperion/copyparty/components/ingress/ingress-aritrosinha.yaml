@@ -11,10 +11,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - "copyparty.hyperion.aritrosinha.dpdns.org"
+        - "copyparty-hyperion.aritrosinha.dpdns.org"
       secretName: copyparty-tls
   rules:
-    - host: "copyparty.hyperion.aritrosinha.dpdns.org"
+    - host: "copyparty-hyperion.aritrosinha.dpdns.org"
       http:
         paths:
           - path: /

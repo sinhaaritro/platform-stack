@@ -152,18 +152,18 @@ Every cert with `RENEWAL` in the past will renew (orders go `pending → valid`,
 
 ### 6. Verify TLS Is Served
 ```bash
-for h in alertmanager.hyperion.aritrosinha.dpdns.org \
-         alloy.hyperion.aritrosinha.dpdns.org \
-         loki.hyperion.aritrosinha.dpdns.org \
-         longhorn.hyperion.aritrosinha.dpdns.org \
-         mimir.hyperion.aritrosinha.dpdns.org \
-         seaweedfs.hyperion.aritrosinha.dpdns.org \
-         filer.seaweedfs.hyperion.aritrosinha.dpdns.org \
-         s3.seaweedfs.hyperion.aritrosinha.dpdns.org \
-         admin.seaweedfs.hyperion.aritrosinha.dpdns.org \
-         volume.seaweedfs.hyperion.aritrosinha.dpdns.org \
-         traefik.hyperion.aritrosinha.dpdns.org \
-         grafana.hyperion.aritrosinha.dpdns.org \
+for h in alertmanager-hyperion.aritrosinha.dpdns.org \
+         alloy-hyperion.aritrosinha.dpdns.org \
+         loki-hyperion.aritrosinha.dpdns.org \
+         longhorn-hyperion.aritrosinha.dpdns.org \
+         mimir-hyperion.aritrosinha.dpdns.org \
+         seaweedfs-hyperion.aritrosinha.dpdns.org \
+         filer.seaweedfs-hyperion.aritrosinha.dpdns.org \
+         s3.seaweedfs-hyperion.aritrosinha.dpdns.org \
+         admin.seaweedfs-hyperion.aritrosinha.dpdns.org \
+         volume.seaweedfs-hyperion.aritrosinha.dpdns.org \
+         traefik-hyperion.aritrosinha.dpdns.org \
+         grafana-hyperion.aritrosinha.dpdns.org \
          grafana-hyperion.strawslabs.com; do
   printf "%-55s %s\n" "$h" "$(curl -sI --max-time 10 https://$h | awk 'NR==1{print $2}')"
 done
