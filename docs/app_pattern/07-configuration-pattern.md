@@ -269,7 +269,7 @@ If a chart insists on a **file path** instead of an env value (Authentik's `file
 ### Immich (env + config file)
 
 - App base: `env: {}`.
-- Cluster config patch: `DB_HOSTNAME`, `REDIS_HOSTNAME`, `REDIS_DB`, `IMMICH_SERVER_EXTERNAL_DOMAIN`.
+- Cluster config patch: `DB_HOSTNAME`, `REDIS_HOSTNAME`, `REDIS_DB`.
 - Cluster secrets: `immich-db-credentials`, `immich-oauth-immich`.
 - Config file: app template + ExternalSecret + cluster `behavior: replace` (see §6).
 - Current gap: these values still live in `apps/services/immich/components/secrets/patch-env.yaml`; they are migration targets for this pattern.
