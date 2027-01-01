@@ -34,6 +34,8 @@
 
 > **Adapt this rotation** as new apps are added. The goal is that every backed-up app is restore-tested at least 3× per year.
 
+> **Last full DR drill:** 2026-12-31 — full VM + NAS wipe/rebuild. Restored/tests completed: Authentik DB, Immich NAS dataset + DB (both normal web UI and maintenance-mode CLI paths), Obsidian, SSL certs, Penpot DB + assets; Velero + rclone backup chains validated.
+
 ---
 
 ## Alerting Design

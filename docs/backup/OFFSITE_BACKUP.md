@@ -1,6 +1,6 @@
 # Homelab Offsite Backup: Encrypted User Data to AWS S3 Deep Archive
 
-_Written 15 Oct 2026. AWS pricing, storage-class rules, rclone flags and Immich 3.0 folder layout should be re-verified against current docs before you rely on this._
+_Written 15 Oct 2026. AWS pricing, storage-class rules, rclone flags and Immich v4 folder layout should be re-verified against current docs before you rely on this._
 
 > **Scope:** This is the **C (offsite) plane for Tier-4 user data** only. It complements — and does not replace — the Velero/Longhorn/K8s side of the ABC strategy documented in [README.md](./README.md) and [ARCHITECTURE.md](./ARCHITECTURE.md). Velero keeps handling Authentik's PostgreSQL (via a `pg_dump` hook), Obsidian, SSL certs, and any future cluster resources. Immich is deliberately **not** a Velero app — this plan is its backup.
 
@@ -27,7 +27,7 @@ All folders live under a **single** `vault:` crypt remote; each job's target mir
 
 | Data | Local folder (example) | Mode | Frequency |
 |---|---|---|---|
-| Immich (library, upload, profile, **DB dumps**) | `/data/immich/{library,upload,profile,backups}` | `sync` | Monthly |
+| Immich (library, upload, profile, **DB dumps**) | `/data/immich/{library,upload,profile,backups}` | `sync` | Daily (03:00 IST / 21:30 UTC) |
 | Obsidian vault | `/data/obsidian` | `sync` | Weekly |
 | Personal documents | `/data/docs` | `sync` | Weekly |
 | Personal projects (Blender, UE5, Photoshop, …) | `/data/projects/<app>` | `sync` | Weekly |
@@ -52,7 +52,7 @@ All folders live under a **single** `vault:` crypt remote; each job's target mir
 - Keep rare media in its **own folder outside anything Sonarr or Radarr manages**, so the arrs never rename or delete it and the backup rule stays "this folder".
 - `sync` mirrors my current state, with an undo window from S3 versioning.
 - `copy` never deletes anything remotely, so an accidental local delete can't propagate. Use it for write-once data.
-- **Small-file economics:** Deep Archive charges a per-object overhead and a 180-day minimum per object, so very frequent syncs of thousands of tiny files are wasteful. This is why Immich is monthly and notes/docs are weekly rather than daily. *(In Phase 1, before the local NAS has redundancy, see §8 — you may temporarily want daily for the jobs whose only second copy is AWS.)*
+- **Small-file economics:** Deep Archive charges a per-object overhead and a 180-day minimum per object. Immich now uploads new objects with `GLACIER_IR` and runs daily (existing older objects remain `DEEP_ARCHIVE` until lifecycle/re-upload); notes/docs remain weekly.
 
 ---
 
@@ -77,7 +77,7 @@ Local disk / NAS  ->  rclone (crypt: encrypts contents + filenames)  ->  S3 buck
 | `snapshots.enabled` | `false` | local ZFS snapshots + prune (systemd timer) |
 | `scrub.enabled` | `false` | scheduled `zpool scrub` |
 | `smart.enabled` | `true` | `smartd` monitoring (no self-tests) |
-| `rclone.enabled` | `false` (now set `true`) | offsite rclone to the **`atlas-homelab`** bucket — implemented; per-job systemd timers (obsidian weekly, immich monthly) |
+| `rclone.enabled` | `false` (now set `true`) | offsite rclone to the **`atlas-homelab`** bucket — implemented; per-job systemd timers (obsidian weekly, immich daily); new uploads `GLACIER_IR` |
 
 The offsite `[aws]`/`[vault]` remote, per-app jobs and timers are written by `nas_server` from the inventory AWS vars (`aws_velero_*`, delivered by the `aws_kyoto` stack). One IAM user (`velero-backup`) covers both Velero and this offsite copy.
 
@@ -147,7 +147,7 @@ Two remotes, configured with `rclone config`:
 
 Run everything via cron or systemd timers **on the NAS/Proxmox host**. Log output to files, and ping a healthchecks.io URL on success so a silently failing backup gets noticed.
 
-> Immich is monthly because of the small-file/Deep-Archive cost profile. Its *local* ZFS snapshots still run daily, so day-to-day recovery does not depend on this offsite copy — this copy covers site/hardware loss.
+> Immich offsite runs daily (03:00 IST / 21:30 UTC), after the 02:00 IST DB dump; new objects use `GLACIER_IR` (instant retrieval), while older objects remain `DEEP_ARCHIVE`. Local ZFS snapshots run daily (keep 7), covering day-to-day recovery; offsite covers site/hardware loss.
 
 ---
 
@@ -256,13 +256,13 @@ Don't keep these only on the NAS or Immich server.
 
 ## 13. Open items
 
-- [x] Local paths + schedules — **done**: `storage.backup.rclone.jobs` (obsidian weekly, immich monthly); sources `/WD4TB/shared/v1/personal/<app>`.
+- [x] Local paths + schedules — **done**: `storage.backup.rclone.jobs` (obsidian weekly, immich daily at 03:00 IST / 21:30 UTC; storage class `GLACIER_IR`); sources `/WD4TB/shared/v1/personal/<app>`.
 - [x] Host-level systemd wrapper — **done**: `nas_server` installs a per-job wrapper (mount check → `--max-delete` → SHA-256 manifest) + systemd timers.
 - [x] SHA-256 manifest generation — **done** (uploaded to `vault:manifests/<job>.sha256`).
 - [ ] **Alerting** — the healthchecks.io ping is wired but unused; route backup status to the in-cluster stack (Alertmanager/Grafana) instead — see `planning/BACKLOG.md`.
 - [ ] Estimate the size of the rare-media set to forecast monthly cost.
 - [ ] Scope the arr stack later (what, if anything, within `/data/media` goes offsite).
-- [ ] Do the first restore drill (request → wait → download → decrypt → verify).
+- [x] Do the first restore drill (request → wait → download → decrypt → verify) — completed in the full VM+NAS rebuild drill (2026-12-29 → 2026-12-30): rclone restore wrapper thawed old DEEP_ARCHIVE objects, copied/decrypted, and manifest verification passed.
 
 ---
 
@@ -291,7 +291,7 @@ password2 = <set via rclone config>
 **Jobs (run on the NAS/Proxmox host)**
 
 ```bash
-# Immich (monthly): sync only the folders that matter
+# Immich (daily at 03:00 IST / 21:30 UTC): sync only the folders that matter
 for d in library upload profile backups; do
   rclone sync /WD4TB/shared/v1/personal/immich/$d vault:v1/personal/immich/$d \
     --exclude "/thumbs/**" --exclude "/encoded-video/**" \

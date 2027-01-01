@@ -100,8 +100,8 @@ flowchart TD
 | Data | Classification | RPO | RTO | Recovery Method |
 |---|---|---|---|---|
 | Authentication DB (e.g., Authentik) | 🔴 Critical | 24h | 1h | Velero restore (DB dump from PVC) |
-| Photo/Video DB metadata (e.g., Immich) | 🟠 High | 24h (NAS intact) / ~1 month (offsite) | 4h + thaw (12–48h) | Immich in-app DB dump in `/data/backups` (NAS); restore via Immich maintenance UI, or from the offsite copy after a Deep Archive thaw |
-| Photo/Video files on NFS (e.g., Immich) | 🔴 Critical | ~1 month (offsite; ZFS snapshots currently off) | 8h + thaw (12–48h) | NAS ZFS snapshot (local, when enabled) / rclone restore from cloud (offsite, requires `s3:RestoreObject`) |
+| Photo/Video DB metadata (e.g., Immich) | 🟠 High | 24h (NAS intact) / ~1 day (offsite) | 4h (new `GLACIER_IR` immediate; old `DEEP_ARCHIVE` + 12–48h thaw) | Immich in-app DB dump in `/data/backups` (NAS); restore via Immich maintenance UI (or maintenance-mode CLI on empty DB), or from the offsite copy after thaw if needed |
+| Photo/Video files on NFS (e.g., Immich) | 🔴 Critical | ~1 day (offsite; ZFS snapshots daily, keep 7) | 8h (new `GLACIER_IR` immediate; old `DEEP_ARCHIVE` + 12–48h thaw) | NAS ZFS snapshot (local, daily keep 7) / rclone restore from cloud (offsite, requires `s3:RestoreObject` for old Deep Archive objects) |
 | User document vaults (e.g., Obsidian) | 🟠 High | 24h | 1h | Velero restore (PVC) |
 | SSL/TLS Certificates | 🟡 Medium | 24h | 30min | cert-manager re-issues, or Velero restore |
 | Observability data (logs, metrics) | 🟢 Low | N/A | N/A | Re-ingested from agents on rebuild |
@@ -150,8 +150,8 @@ The backup unit is the **application**, not the infrastructure. Each app's backu
 
 Immich is the first app that provides its **own** backup mechanism, so Velero is not used for it:
 
-- **Media + in-app DB dumps live on the NAS.** The `immich` PVC is NFS-backed (RWX, mounted at `/data`) and holds `library/`, `upload/`, `profile/`, `thumbs/`, `encoded-video/`, and `backups/`. The offsite rclone job (monthly) covers this folder; local ZFS snapshots are configured but **currently disabled** (`snapshots.enabled=false`).
-- **The database is not on the NAS.** PostgreSQL runs on a Longhorn PVC (SSD). Because a rebuilt cluster always starts with an empty DB, the bridge is Immich's own dump in `/data/backups/` (produced daily by Immich v3, keep 14), restored through Immich's maintenance UI.
+- **Media + in-app DB dumps live on the NAS.** The `immich` PVC is NFS-backed (RWX, mounted at `/data`) and holds `library/`, `upload/`, `profile/`, `thumbs/`, `encoded-video/`, and `backups/`. The offsite rclone job is daily (03:00 IST / 21:30 UTC); new uploads use `GLACIER_IR` while older objects remain `DEEP_ARCHIVE`. Local ZFS snapshots are enabled daily, keep 7.
+- **The database is not on the NAS.** PostgreSQL runs on a Longhorn PVC (SSD). Because a rebuilt cluster always starts with an empty DB, the bridge is Immich's own dump in `/data/backups/` (produced daily by Immich v4, 02:00 IST / 20:30 UTC, keep 14), restored through Immich's maintenance UI or maintenance-mode CLI.
 - **No Velero schedule exists for Immich.** Its K8s state is recovered from Git; its data is recovered from the NAS dataset + the in-app DB dump.
 
 > Full procedure: [`docs/runbooks/restore-immich.md`](../runbooks/restore-immich.md).
@@ -186,8 +186,8 @@ Immich is the first app that provides its **own** backup mechanism, so Velero is
 
 | Priority | Item | Status | Depends On |
 |---|---|---|---|
-| 🔴 P0 | Activate backup alert rules (Velero + Penpot rclone manifest in Git) | Manifest prepared; evaluation pending | Prometheus Operator or Mimir ruler ingest |
-| 🔴 P0 | Define and run first restore drill | Not started | This document (procedure) |
+| 🔴 P0 | Activate backup alert rules (Velero + Penpot rclone manifest in Git) | Manifest applied; evaluation blocked by Mimir ruler S3 signature issue | Mimir ruler ingest |
+| 🔴 P0 | Define and run first restore drill | Completed — full VM + NAS wipe/rebuild drill (2026-12-31): Velero + rclone + Authentik/Immich/Obsidian/SSL/Penpot restored | This document (procedure) |
 | 🟠 P1 | Activate SeaweedFS BSL (dual-write schedules) | Not started | SSD capacity verification |
 | 🟡 P2 | Configure S3 Lifecycle policies (Standard → Glacier) | Not started | Cost analysis approval |
 | 🟡 P2 | Build automated restore drill CronJob | Not started | Manual drill validated first |

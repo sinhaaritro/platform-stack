@@ -189,7 +189,7 @@ User data on NFS serves multiple apps with different criticality levels:
 
 | App | NFS Data | Criticality | Backup Need |
 |---|---|---|---|
-| Photo manager (e.g., Immich) | Photos, videos + `backups/` DB dumps | 🔴 Critical (irreplaceable) | NAS-owned; optional offsite rclone (monthly) |
+| Photo manager (e.g., Immich) | Photos, videos + `backups/` DB dumps | 🔴 Critical (irreplaceable) | NAS-owned; offsite rclone daily (03:00 IST / 21:30 UTC), new uploads `GLACIER_IR` |
 | Media server (e.g., Jellyfin) | Movies, TV shows | 🟢 Low (re-downloadable) | None or weekly |
 | Notes app (e.g., Obsidian) | Markdown vaults | 🟠 High | Daily, many versions |
 | Download client | Torrents | 🟢 Low (re-downloadable) | None |

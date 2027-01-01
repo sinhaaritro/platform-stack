@@ -1,6 +1,9 @@
 ---
 # tasks/truenas.yml - TrueNAS backend, driven entirely through the REST API.
 #
+# STATUS: implemented in IaC but UNTESTED (no TrueNAS appliance in the lab yet).
+# Kept for future TrueNAS support; the Proxmox backend is the live path.
+#
 # Same `storage` contract as the Proxmox backend. No package installs, no file
 # templates: pools/datasets/users/shares/backup are realised via /api/v2.0.
 # Every create is guarded by a query (idempotent) and is non-destructive.
