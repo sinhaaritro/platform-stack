@@ -8,7 +8,7 @@ mimir:
       storage:
         backend: s3
         s3:
-          endpoint: seaweedfs-s3.storage.svc:8333
+          endpoint: seaweedfs-s3.storage.svc.cluster.local:8333
           region: us-east-1
           access_key_id: mimir
           secret_access_key: mimir

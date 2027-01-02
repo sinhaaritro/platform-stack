@@ -9,7 +9,7 @@ spec:
         - name: read
           env:
             - name: S3_ENDPOINT
-              value: "http://seaweedfs-s3.storage.svc:8333"
+              value: "http://seaweedfs-s3.storage.svc.cluster.local:8333"
             - name: S3_REGION
               value: "us-east-1"
             - name: S3_BUCKET_CHUNKS
